@@ -2,7 +2,7 @@ using System.Globalization;
 using BeamRoom.Services;
 using BeamRoom.Views;
 using Microsoft.UI;
-using Microsoft.UI.Dispatching;
+using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
