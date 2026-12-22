@@ -46,7 +46,9 @@ and runs BeamRoom fullscreen. People share with the button they already know:
 - **Stop sharing from the room.** `Ctrl + Shift + D` on the TV laptop frees the screen instantly.
 - **Self healing.** The AirPlay receiver is supervised and restarted automatically if it stops.
 - **Optional PIN.** Show a PIN on the TV that Miracast presenters must enter before they appear.
-- **Room branded idle screen.** Large room name and simple per device instructions on the TV.
+- **Room branded idle screen.** Large room name, clock, per device instructions and live status on the TV.
+- **Clear connection states.** Connecting progress, PIN prompt, presenter badge, and a helpful screen when a device connects but sends no picture.
+- **In-app settings.** Press `Ctrl + ,` to change the room name, PIN, startup and update options. Changes apply right away.
 - **Always on.** Keeps the TV laptop and display awake while running.
 - **Automatic updates.** Checks GitHub for new versions, verifies the download, and installs it silently when nobody is presenting.
 - **Connection logs.** Every connect, disconnect and failure is written to a daily log for troubleshooting.
@@ -133,7 +135,9 @@ BeamRoom starts UxPlay with the room name and restarts it automatically if it ex
 
 ### 4. Name the room
 
-Open **BeamRoom room settings** from the Start menu (or edit `appsettings.json` next to `BeamRoom.exe`), then restart BeamRoom:
+Press **`Ctrl + ,`** on the TV laptop to open Settings, type the room name and choose **Save changes**. It applies right away.
+
+Everything in Settings is stored in `appsettings.json` next to `BeamRoom.exe` (also reachable from **BeamRoom room settings** in the Start menu):
 
 ```json
 {
@@ -200,6 +204,7 @@ Press `Ctrl + Shift + U` on the TV laptop to check right away. The status bar sh
 | `Esc` | Leave fullscreen |
 | `Ctrl + Shift + D` | Stop sharing and free the TV |
 | `Ctrl + Shift + U` | Check for updates now |
+| `Ctrl + ,` | Open or close Settings |
 
 ## Troubleshooting
 
@@ -236,12 +241,16 @@ BeamRoom/
 ├── BeamRoom.sln
 └── src/BeamRoom.App/
     ├── App.xaml(.cs)             App entry, global error logging
-    ├── MainWindow.xaml(.cs)      Idle screen, video surface, shortcuts
+    ├── MainWindow.xaml(.cs)      TV screens, video surface, shortcuts
+    ├── Views/
+    │   ├── SettingsView.xaml     Settings overlay (Ctrl + ,)
+    │   └── BrandHeader.xaml      Shared logo header
     ├── appsettings.json          Room configuration
     └── Services/
         ├── MiracastService.cs    Miracast receiver, takeover, PIN
         ├── AirPlayService.cs     UxPlay supervisor with restart back off
         ├── UpdateService.cs      Auto update from GitHub Releases
+        ├── StartupManager.cs     Start with Windows
         ├── AppSettings.cs        Settings loading with safe defaults
         ├── PowerManager.cs       Keep awake
         └── Log.cs                Daily file logs
@@ -254,6 +263,7 @@ BeamRoom/
 - [x] Idle screen, shortcuts, logs, CI builds
 - [x] Windows installer with auto start
 - [x] Automatic updates with checksum verification
+- [x] Designed TV screens and in-app settings
 - [ ] Code signed installer (removes the SmartScreen warning)
 - [ ] Session awareness for AirPlay (show presenter, hide idle screen while Apple devices present)
 - [ ] Idle timeout for frozen sessions and auto start at Windows sign in
