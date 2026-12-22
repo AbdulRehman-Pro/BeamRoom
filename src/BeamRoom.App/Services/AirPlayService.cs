@@ -33,7 +33,7 @@ public sealed class AirPlayService : IDisposable
         if (!File.Exists(_settings.AirPlay.ResolvedUxPlayPath))
         {
             Log.Warn($"UxPlay not found at {_settings.AirPlay.ResolvedUxPlayPath}. AirPlay is disabled until it is installed.");
-            Report("AirPlay needs UxPlay", StatusLevel.Warning);
+            Report("AirPlay not installed", StatusLevel.Warning);
             return Task.CompletedTask;
         }
 
@@ -88,7 +88,7 @@ public sealed class AirPlayService : IDisposable
                 if (!File.Exists(path))
                 {
                     Log.Warn($"UxPlay not found at {path}, AirPlay stopped");
-                    Report("AirPlay needs UxPlay", StatusLevel.Warning);
+                    Report("AirPlay not installed", StatusLevel.Warning);
                     return;
                 }
 
@@ -145,11 +145,18 @@ public sealed class AirPlayService : IDisposable
             WorkingDirectory = Path.GetDirectoryName(path) ?? AppContext.BaseDirectory,
         };
 
+        ConfigureBundledGStreamer(info, path);
+
         // -n sets the name shown in Screen Mirroring, -nh stops UxPlay adding "@hostname".
         info.ArgumentList.Add("-n");
         info.ArgumentList.Add(_settings.EffectiveRoomName);
         info.ArgumentList.Add("-nh");
-        foreach (var arg in _settings.AirPlay.ExtraArgs)
+
+        // Default: Direct3D 11 video in fullscreen on the TV. ExtraArgs replaces this when set.
+        var extraArgs = _settings.AirPlay.ExtraArgs.Count > 0
+            ? _settings.AirPlay.ExtraArgs
+            : new List<string> { "-vs", "d3d11videosink", "-fs" };
+        foreach (var arg in extraArgs)
         {
             info.ArgumentList.Add(arg);
         }
@@ -164,6 +171,36 @@ public sealed class AirPlayService : IDisposable
 
         Log.Info($"UxPlay started (pid {process.Id}) as \"{_settings.EffectiveRoomName}\"");
         return process;
+    }
+
+    /// <summary>
+    /// A bundled UxPlay keeps its DLLs in bin and GStreamer plugins in lib\gstreamer-1.0.
+    /// Point GStreamer at those folders so it never picks up another GStreamer on the PC.
+    /// </summary>
+    private static void ConfigureBundledGStreamer(ProcessStartInfo info, string uxPlayPath)
+    {
+        var binDir = Path.GetDirectoryName(uxPlayPath);
+        var root = binDir is null ? null : Path.GetDirectoryName(binDir);
+        if (binDir is null || root is null)
+        {
+            return;
+        }
+
+        var plugins = Path.Combine(root, "lib", "gstreamer-1.0");
+        if (!Directory.Exists(plugins))
+        {
+            return; // A custom UxPlay install (for example MSYS2) manages GStreamer itself.
+        }
+
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BeamRoom", "gstreamer");
+        Directory.CreateDirectory(cache);
+
+        info.Environment["PATH"] = binDir + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+        info.Environment["GST_PLUGIN_SYSTEM_PATH_1_0"] = plugins;
+        info.Environment["GST_PLUGIN_PATH_1_0"] = plugins;
+        info.Environment["GST_PLUGIN_SCANNER_1_0"] = Path.Combine(root, "libexec", "gstreamer-1.0", "gst-plugin-scanner.exe");
+        info.Environment["GST_REGISTRY_1_0"] = Path.Combine(cache, "registry.bin");
+        Log.Info($"Using bundled GStreamer plugins from {plugins}");
     }
 
     private void Report(string text, StatusLevel level) => StatusChanged?.Invoke(new ServiceStatus(text, level));

@@ -99,13 +99,39 @@ public sealed class UpdateSettings
 
 public sealed class AirPlaySettings
 {
+    /// <summary>UxPlay shipped inside the BeamRoom folder by the installer.</summary>
+    public static string BundledUxPlayPath => Path.Combine(AppContext.BaseDirectory, "uxplay", "bin", "uxplay.exe");
+
     public bool Enabled { get; set; } = true;
 
-    public string UxPlayPath { get; set; } = @"C:\msys64\ucrt64\bin\uxplay.exe";
+    /// <summary>Custom path to uxplay.exe. Empty uses the copy bundled with BeamRoom.</summary>
+    public string UxPlayPath { get; set; } = string.Empty;
 
     public List<string> ExtraArgs { get; set; } = new();
 
+    /// <summary>
+    /// The uxplay.exe to run: the custom path when it exists, otherwise the bundled copy.
+    /// Older settings files point at the MSYS2 default path, so a missing custom path also falls back.
+    /// </summary>
     [JsonIgnore]
-    public string ResolvedUxPlayPath =>
-        Path.IsPathRooted(UxPlayPath) ? UxPlayPath : Path.Combine(AppContext.BaseDirectory, UxPlayPath);
+    public string ResolvedUxPlayPath
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(UxPlayPath))
+            {
+                var custom = Path.IsPathRooted(UxPlayPath) ? UxPlayPath : Path.Combine(AppContext.BaseDirectory, UxPlayPath);
+                if (File.Exists(custom) || !File.Exists(BundledUxPlayPath))
+                {
+                    return custom;
+                }
+            }
+
+            return BundledUxPlayPath;
+        }
+    }
+
+    [JsonIgnore]
+    public bool UsesBundledUxPlay =>
+        string.Equals(ResolvedUxPlayPath, BundledUxPlayPath, StringComparison.OrdinalIgnoreCase);
 }

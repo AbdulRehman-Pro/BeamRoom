@@ -19,10 +19,60 @@ env:
   PROJECT: src/BeamRoom.App/BeamRoom.App.csproj
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # UxPlay commit bundled for AirPlay. Bump to update; the build is cached per commit.
+  UXPLAY_REF: 026f9ba0a59d41002958e32f594c50d4be12c687
 
 jobs:
+  # Builds the UxPlay AirPlay receiver with MSYS2 and packages it with its DLLs and GStreamer plugins.
+  uxplay:
+    name: UxPlay (AirPlay) x64
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Restore cached UxPlay bundle
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: uxplay-bundle
+          key: uxplay-${{ env.UXPLAY_REF }}-${{ hashFiles('build/uxplay/package-uxplay.sh') }}
+
+      - name: Set up MSYS2
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-libplist
+            mingw-w64-ucrt-x86_64-gstreamer
+            mingw-w64-ucrt-x86_64-gst-plugins-base
+            mingw-w64-ucrt-x86_64-gst-plugins-good
+            mingw-w64-ucrt-x86_64-gst-plugins-bad
+            mingw-w64-ucrt-x86_64-gst-libav
+
+      - name: Build and package UxPlay
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash build/uxplay/package-uxplay.sh "$UXPLAY_REF" uxplay-bundle
+
+      - name: Upload UxPlay bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: uxplay-win-x64
+          path: uxplay-bundle/
+          retention-days: 7
+
   build:
     name: Windows ${{ matrix.arch }}
+    needs: uxplay
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -63,6 +113,14 @@ jobs:
           -p:Version=${{ steps.version.outputs.value }}
           --self-contained true
           -o publish/BeamRoom-win-${{ matrix.arch }}
+
+      # AirPlay support is bundled for x64. ARM64 builds run without it for now.
+      - name: Add UxPlay (AirPlay)
+        if: matrix.arch == 'x64'
+        uses: actions/download-artifact@v8
+        with:
+          name: uxplay-win-x64
+          path: publish/BeamRoom-win-x64/uxplay
 
       # Portable build: the app folder itself. GitHub zips artifacts on download,
       # so this gives a single zip with BeamRoom.exe at the top level.

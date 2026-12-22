@@ -172,7 +172,7 @@
                             <TextBlock Text="UxPlay location" Style="{StaticResource FieldLabel}" />
                             <TextBox x:Name="UxPlayBox" Style="{StaticResource BeamTextBox}" FontSize="19"
                                      FontFamily="Cascadia Mono, Consolas" TextChanged="OnTextChanged"
-                                     AutomationProperties.Name="UxPlay location" />
+                                     AutomationProperties.Name="UxPlay location" PlaceholderText="Built in (bundled with BeamRoom)" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
