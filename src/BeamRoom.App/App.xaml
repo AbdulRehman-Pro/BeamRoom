@@ -10,9 +10,82 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <SolidColorBrush x:Key="BeamAccentBrush" Color="#4F8CFF" />
-            <SolidColorBrush x:Key="BeamMutedBrush" Color="#8A93A6" />
+            <!-- Accent used by toggles, accent buttons and focus visuals -->
+            <Color x:Key="SystemAccentColor">#4F8CFF</Color>
+            <Color x:Key="SystemAccentColorLight1">#6A9DFF</Color>
+            <Color x:Key="SystemAccentColorLight2">#4F8CFF</Color>
+            <Color x:Key="SystemAccentColorLight3">#8DB4FF</Color>
+            <Color x:Key="SystemAccentColorDark1">#3F76E0</Color>
+            <Color x:Key="SystemAccentColorDark2">#3263C2</Color>
+            <Color x:Key="SystemAccentColorDark3">#2752A3</Color>
+
+            <!-- BeamRoom palette (matches the BeamRoom Screens design canvas) -->
+            <SolidColorBrush x:Key="BeamBgBrush" Color="#0B0E14" />
             <SolidColorBrush x:Key="BeamCardBrush" Color="#161B26" />
+            <SolidColorBrush x:Key="BeamCardBorderBrush" Color="#232A38" />
+            <SolidColorBrush x:Key="BeamInputBrush" Color="#0F131B" />
+            <SolidColorBrush x:Key="BeamInputBorderBrush" Color="#2E3647" />
+            <SolidColorBrush x:Key="BeamKbdBrush" Color="#1F2636" />
+            <SolidColorBrush x:Key="BeamTextBrush" Color="#F3F5F9" />
+            <SolidColorBrush x:Key="BeamSubtleBrush" Color="#C9CFDB" />
+            <SolidColorBrush x:Key="BeamBodyBrush" Color="#B4BCCB" />
+            <SolidColorBrush x:Key="BeamMutedBrush" Color="#8A93A6" />
+            <SolidColorBrush x:Key="BeamAccentBrush" Color="#4F8CFF" />
+            <SolidColorBrush x:Key="BeamAccentSoftBrush" Color="#1B2A47" />
+            <SolidColorBrush x:Key="BeamAccentBorderBrush" Color="#2E4A7A" />
+            <SolidColorBrush x:Key="BeamAccentTextBrush" Color="#A9C6FF" />
+            <SolidColorBrush x:Key="BeamIconBrush" Color="#7AA7FF" />
+            <SolidColorBrush x:Key="BeamWarnBrush" Color="#F5B544" />
+            <SolidColorBrush x:Key="BeamWarnSoftBrush" Color="#2A2312" />
+
+            <Style x:Key="BeamCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource BeamCardBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BeamCardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="20" />
+                <Setter Property="Padding" Value="36" />
+            </Style>
+
+            <Style x:Key="BeamChipStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource BeamCardBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BeamCardBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="22" />
+                <Setter Property="Padding" Value="16,8" />
+            </Style>
+
+            <Style x:Key="BeamKbdStyle" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource BeamKbdBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BeamInputBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="10,1" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="BeamStepNumberStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="23" />
+                <Setter Property="Foreground" Value="{StaticResource BeamMutedBrush}" />
+                <Setter Property="Width" Value="30" />
+            </Style>
+
+            <Style x:Key="BeamStepTextStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="23" />
+                <Setter Property="Foreground" Value="{StaticResource BeamBodyBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <Style x:Key="BeamFixCardTitleStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="24" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+
+            <Style x:Key="BeamFixCardBodyStyle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="20" />
+                <Setter Property="Foreground" Value="{StaticResource BeamMutedBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="LineHeight" Value="30" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

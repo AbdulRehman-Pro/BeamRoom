@@ -2,89 +2,362 @@
 <Window
     x:Class="BeamRoom.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:BeamRoom.Views">
 
-    <Grid x:Name="RootGrid" Background="#0B0E14">
+    <Grid x:Name="RootGrid" Background="{StaticResource BeamBgBrush}">
 
-        <!-- Live presentation from a Miracast device.
-             Always visible and kept behind the idle screen: a MediaPlayerElement that starts
-             collapsed can fail to draw video after it is shown. -->
+        <!-- Live video. Always visible and kept behind the screens: a MediaPlayerElement that
+             starts collapsed can fail to draw video after it is shown. -->
         <MediaPlayerElement x:Name="Player" AreTransportControlsEnabled="False" Stretch="Uniform" />
 
-        <!-- Shown between "device connected" and the first video frame -->
-        <StackPanel x:Name="ConnectingPanel" Visibility="Collapsed" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <ProgressRing IsActive="True" Width="56" Height="56" />
-            <TextBlock x:Name="ConnectingText" FontSize="28" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="900" />
-        </StackPanel>
+        <!-- Every screen is laid out at 1920x1080 and scaled to the real display. -->
+        <Viewbox Stretch="Uniform">
+            <Grid Width="1920" Height="1080">
 
-        <!-- Idle screen: shown when nobody is presenting -->
-        <Grid x:Name="IdlePanel" Padding="64" Background="#0B0E14">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+                <!-- 1. Idle -->
+                <Grid x:Name="IdlePanel" Background="{StaticResource BeamBgBrush}" Padding="80,64">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Ellipse Width="14" Height="14" Fill="{StaticResource BeamAccentBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="BeamRoom" FontSize="28" FontWeight="SemiBold" />
-            </StackPanel>
+                    <views:BrandHeader x:Name="IdleHeader" />
 
-            <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="40" MaxWidth="1100">
-                <StackPanel Spacing="8" HorizontalAlignment="Center">
-                    <TextBlock Text="Share your screen to" FontSize="28" Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="RoomNameText" FontSize="72" FontWeight="Bold" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-                </StackPanel>
-
-                <Grid ColumnSpacing="24">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <Border Background="{StaticResource BeamCardBrush}" CornerRadius="16" Padding="28">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="iPhone, iPad, Mac" FontSize="24" FontWeight="SemiBold" />
-                            <TextBlock x:Name="AppleStepText" FontSize="20" Foreground="{StaticResource BeamMutedBrush}" TextWrapping="Wrap" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="56">
+                        <StackPanel Spacing="14" HorizontalAlignment="Center">
+                            <TextBlock Text="Share your screen to" FontSize="30" Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="RoomNameText" FontSize="104" FontWeight="Bold" CharacterSpacing="-24"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="1700" />
+                            <TextBlock Text="No app needed. Use the button that is already on your device." FontSize="26"
+                                       Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
                         </StackPanel>
-                    </Border>
 
-                    <Border Grid.Column="1" Background="{StaticResource BeamCardBrush}" CornerRadius="16" Padding="28">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="Windows laptop" FontSize="24" FontWeight="SemiBold" />
-                            <TextBlock x:Name="WindowsStepText" FontSize="20" Foreground="{StaticResource BeamMutedBrush}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
+                        <Grid Width="1560" ColumnSpacing="32">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="2" Background="{StaticResource BeamCardBrush}" CornerRadius="16" Padding="28">
-                        <StackPanel Spacing="10">
-                            <TextBlock Text="Android" FontSize="24" FontWeight="SemiBold" />
-                            <TextBlock x:Name="AndroidStepText" FontSize="20" Foreground="{StaticResource BeamMutedBrush}" TextWrapping="Wrap" />
+                            <!-- Apple -->
+                            <Border Style="{StaticResource BeamCardStyle}">
+                                <StackPanel Spacing="20">
+                                    <StackPanel Orientation="Horizontal" Spacing="18">
+                                        <Border Width="60" Height="60" CornerRadius="16" Background="{StaticResource BeamAccentSoftBrush}">
+                                            <FontIcon Glyph="&#xE8EA;" FontSize="28" Foreground="{StaticResource BeamIconBrush}" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="iPhone, iPad, Mac" FontSize="30" FontWeight="SemiBold" />
+                                            <TextBlock Text="AirPlay" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Spacing="8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="1" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Text="Open Control Center" Style="{StaticResource BeamStepTextStyle}" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="2" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Text="Tap Screen Mirroring" Style="{StaticResource BeamStepTextStyle}" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="3" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Style="{StaticResource BeamStepTextStyle}"><Run Text="Choose " /><Run x:Name="AppleRoomRun" FontWeight="SemiBold" Foreground="{StaticResource BeamTextBrush}" /></TextBlock>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Windows -->
+                            <Border Grid.Column="1" Style="{StaticResource BeamCardStyle}">
+                                <StackPanel Spacing="20">
+                                    <StackPanel Orientation="Horizontal" Spacing="18">
+                                        <Border Width="60" Height="60" CornerRadius="16" Background="{StaticResource BeamAccentSoftBrush}">
+                                            <FontIcon Glyph="&#xE7F8;" FontSize="28" Foreground="{StaticResource BeamIconBrush}" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Windows laptop" FontSize="30" FontWeight="SemiBold" />
+                                            <TextBlock Text="Miracast" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Spacing="8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="1" Style="{StaticResource BeamStepNumberStyle}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="Press" Style="{StaticResource BeamStepTextStyle}" VerticalAlignment="Center" />
+                                                <Border Style="{StaticResource BeamKbdStyle}"><TextBlock Text="Win" FontSize="20" /></Border>
+                                                <TextBlock Text="+" Style="{StaticResource BeamStepTextStyle}" VerticalAlignment="Center" />
+                                                <Border Style="{StaticResource BeamKbdStyle}"><TextBlock Text="K" FontSize="20" /></Border>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="2" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Style="{StaticResource BeamStepTextStyle}"><Run Text="Choose " /><Run x:Name="WindowsRoomRun" FontWeight="SemiBold" Foreground="{StaticResource BeamTextBrush}" /></TextBlock>
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="3" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Text="Wait a few seconds for the picture" Style="{StaticResource BeamStepTextStyle}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Android -->
+                            <Border Grid.Column="2" Style="{StaticResource BeamCardStyle}">
+                                <StackPanel Spacing="20">
+                                    <StackPanel Orientation="Horizontal" Spacing="18">
+                                        <Border Width="60" Height="60" CornerRadius="16" Background="{StaticResource BeamAccentSoftBrush}">
+                                            <FontIcon Glyph="&#xE8EA;" FontSize="28" Foreground="{StaticResource BeamIconBrush}" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Android" FontSize="30" FontWeight="SemiBold" />
+                                            <TextBlock Text="Miracast (Samsung, Xiaomi, Oppo, Vivo)" FontSize="18" Foreground="{StaticResource BeamMutedBrush}"
+                                                       TextWrapping="Wrap" MaxWidth="330" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Spacing="8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="1" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Text="Swipe down for quick settings" Style="{StaticResource BeamStepTextStyle}" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="2" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Text="Tap Smart View, Cast or Screen mirroring" Style="{StaticResource BeamStepTextStyle}" />
+                                        </Grid>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <TextBlock Text="3" Style="{StaticResource BeamStepNumberStyle}" />
+                                            <TextBlock Grid.Column="1" Style="{StaticResource BeamStepTextStyle}"><Run Text="Choose " /><Run x:Name="AndroidRoomRun" FontWeight="SemiBold" Foreground="{StaticResource BeamTextBrush}" /></TextBlock>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+
+                    <Grid Grid.Row="2" Height="44">
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <Border Style="{StaticResource BeamChipStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Ellipse x:Name="MiracastChipDot" Width="10" Height="10" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="MiracastChipText" FontSize="18" Foreground="{StaticResource BeamSubtleBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource BeamChipStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Ellipse x:Name="AirPlayChipDot" Width="10" Height="10" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="AirPlayChipText" FontSize="18" Foreground="{StaticResource BeamSubtleBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource BeamChipStyle}">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Ellipse x:Name="UpdateChipDot" Width="10" Height="10" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="UpdateChipText" FontSize="18" Foreground="{StaticResource BeamSubtleBrush}" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                    </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="22" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <TextBlock Text="F11 fullscreen" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
+                            <TextBlock Text="Ctrl + Shift + D stop sharing" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
+                            <TextBlock Text="Ctrl + , settings" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
+                        </StackPanel>
+                    </Grid>
                 </Grid>
 
-                <!-- Shown only while a Miracast device is asking for a PIN -->
-                <StackPanel x:Name="PinPanel" Visibility="Collapsed" Spacing="8" HorizontalAlignment="Center">
-                    <TextBlock Text="Enter this PIN on your device" FontSize="24" Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="PinText" FontSize="96" FontWeight="Bold" CharacterSpacing="200" Foreground="{StaticResource BeamAccentBrush}" HorizontalAlignment="Center" />
-                </StackPanel>
-            </StackPanel>
+                <!-- 2. Connecting -->
+                <Grid x:Name="ConnectingPanel" Visibility="Collapsed" Background="{StaticResource BeamBgBrush}" Padding="80,64">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <views:BrandHeader x:Name="ConnectingHeader" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="40">
+                        <Grid Width="132" Height="132" HorizontalAlignment="Center">
+                            <ProgressRing x:Name="ConnectingRing" Width="132" Height="132" IsActive="False" />
+                            <FontIcon Glyph="&#xE8EA;" FontSize="44" Foreground="{StaticResource BeamSubtleBrush}" />
+                        </Grid>
+                        <StackPanel Spacing="16" HorizontalAlignment="Center">
+                            <TextBlock x:Name="ConnectingTitle" FontSize="72" FontWeight="Bold" CharacterSpacing="-20"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="1600" />
+                            <TextBlock Text="The picture appears in a few seconds. Keep your device unlocked." FontSize="28"
+                                       Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
+                            <Border x:Name="Step1Pill" CornerRadius="24" Padding="20,12">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <FontIcon x:Name="Step1Check" Glyph="&#xE73E;" FontSize="18" />
+                                    <Ellipse x:Name="Step1Dot" Width="10" Height="10" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="Step1Text" Text="Device found" FontSize="22" />
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="Step2Pill" CornerRadius="24" Padding="20,12">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <FontIcon x:Name="Step2Check" Glyph="&#xE73E;" FontSize="18" />
+                                    <Ellipse x:Name="Step2Dot" Width="10" Height="10" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="Step2Text" Text="Connected" FontSize="22" />
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="Step3Pill" CornerRadius="24" Padding="20,12">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <FontIcon x:Name="Step3Check" Glyph="&#xE73E;" FontSize="18" />
+                                    <Ellipse x:Name="Step3Dot" Width="10" Height="10" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="Step3Text" Text="Waiting for the picture" FontSize="22" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="Wrong device? Press Ctrl + Shift + D on this laptop to cancel." FontSize="20"
+                               Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" Height="44" />
+                </Grid>
 
-            <Grid Grid.Row="2">
-                <TextBlock x:Name="StatusText" FontSize="16" Foreground="{StaticResource BeamMutedBrush}" />
-                <TextBlock Text="F11 fullscreen  |  Ctrl+Shift+D stop sharing  |  Ctrl+Shift+U check for updates" FontSize="16" Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Right" />
+                <!-- 3. PIN required -->
+                <Grid x:Name="PinPanel" Visibility="Collapsed" Background="{StaticResource BeamBgBrush}" Padding="80,64">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <views:BrandHeader x:Name="PinHeader" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="48">
+                        <Border Style="{StaticResource BeamChipStyle}" HorizontalAlignment="Center" Padding="22,12">
+                            <StackPanel Orientation="Horizontal" Spacing="14">
+                                <FontIcon Glyph="&#xE7F8;" FontSize="22" Foreground="{StaticResource BeamIconBrush}" />
+                                <TextBlock x:Name="PinDeviceText" FontSize="24" Foreground="{StaticResource BeamSubtleBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Spacing="16" HorizontalAlignment="Center">
+                            <TextBlock Text="Enter this PIN on your device" FontSize="64" FontWeight="Bold" CharacterSpacing="-18" HorizontalAlignment="Center" />
+                            <TextBlock Text="This keeps people outside the room from taking over the screen." FontSize="28"
+                                       Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="40" HorizontalAlignment="Center">
+                            <ItemsControl x:Name="PinGroup1">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Width="120" Height="156" CornerRadius="20" Background="{StaticResource BeamCardBrush}"
+                                                BorderBrush="{StaticResource BeamAccentBorderBrush}" BorderThickness="2">
+                                            <TextBlock Text="{Binding}" FontSize="96" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl x:Name="PinGroup2">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="16" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Width="120" Height="156" CornerRadius="20" Background="{StaticResource BeamCardBrush}"
+                                                BorderBrush="{StaticResource BeamAccentBorderBrush}" BorderThickness="2">
+                                            <TextBlock Text="{Binding}" FontSize="96" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <TextBlock Text="The PIN is new for every connection." FontSize="22" Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="Turn the PIN on or off in Settings (Ctrl + ,)" FontSize="20"
+                               Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" Height="44" />
+                </Grid>
+
+                <!-- 5. Connected, no picture -->
+                <Grid x:Name="NoVideoPanel" Visibility="Collapsed" Background="{StaticResource BeamBgBrush}" Padding="80,64">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <views:BrandHeader x:Name="NoVideoHeader" />
+                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="44">
+                        <Border Width="112" Height="112" CornerRadius="32" Background="{StaticResource BeamWarnSoftBrush}" HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE7BA;" FontSize="52" Foreground="{StaticResource BeamWarnBrush}" />
+                        </Border>
+                        <StackPanel Spacing="16" HorizontalAlignment="Center">
+                            <TextBlock x:Name="NoVideoTitle" FontSize="64" FontWeight="Bold" CharacterSpacing="-18"
+                                       HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="1700" />
+                            <TextBlock Text="The device is linked, but its screen is not reaching the TV. Try these in order:" FontSize="28"
+                                       Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                        <Grid Width="1500" ColumnSpacing="24">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource BeamCardStyle}" CornerRadius="18" Padding="28">
+                                <StackPanel Spacing="12">
+                                    <Border Width="40" Height="40" CornerRadius="20" Background="{StaticResource BeamAccentSoftBrush}" HorizontalAlignment="Left">
+                                        <TextBlock Text="1" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BeamAccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="Unlock the device" Style="{StaticResource BeamFixCardTitleStyle}" />
+                                    <TextBlock Text="Some phones pause mirroring while the screen is locked." Style="{StaticResource BeamFixCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource BeamCardStyle}" CornerRadius="18" Padding="28">
+                                <StackPanel Spacing="12">
+                                    <Border Width="40" Height="40" CornerRadius="20" Background="{StaticResource BeamAccentSoftBrush}" HorizontalAlignment="Left">
+                                        <TextBlock Text="2" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BeamAccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="Stop and share again" Style="{StaticResource BeamFixCardTitleStyle}" />
+                                    <TextBlock Text="Turn screen mirroring off on the device, then choose this room again." Style="{StaticResource BeamFixCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource BeamCardStyle}" CornerRadius="18" Padding="28">
+                                <StackPanel Spacing="12">
+                                    <Border Width="40" Height="40" CornerRadius="20" Background="{StaticResource BeamAccentSoftBrush}" HorizontalAlignment="Left">
+                                        <TextBlock Text="3" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BeamAccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="Reset the room" Style="{StaticResource BeamFixCardTitleStyle}" />
+                                    <TextBlock Text="Press Ctrl + Shift + D on this laptop to clear the connection." Style="{StaticResource BeamFixCardBodyStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" Text="Details are saved in the BeamRoom log for troubleshooting." FontSize="18"
+                               Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" Height="44" />
+                </Grid>
+
+                <!-- 4. Presenting: badge over the live video -->
+                <Border x:Name="PresenterBadge" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="36"
+                        Background="#D10B0E14" BorderBrush="#FF2A3242" BorderThickness="1" CornerRadius="14" Padding="22,14">
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <Ellipse Width="12" Height="12" Fill="#FF3DD68C" VerticalAlignment="Center" />
+                        <TextBlock x:Name="PresenterText" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="Ctrl + Shift + D to stop" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Update notice, shown a few seconds before a silent install -->
+                <Border x:Name="UpdateToast" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,140"
+                        Background="{StaticResource BeamAccentSoftBrush}" BorderBrush="{StaticResource BeamAccentBorderBrush}" BorderThickness="1"
+                        CornerRadius="16" Padding="28,18">
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <FontIcon Glyph="&#xE896;" FontSize="24" Foreground="{StaticResource BeamIconBrush}" />
+                        <TextBlock x:Name="UpdateToastText" FontSize="22" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 6. Settings overlay -->
+                <views:SettingsView x:Name="SettingsOverlay" Visibility="Collapsed" />
             </Grid>
-        </Grid>
+        </Viewbox>
 
-        <!-- Presenter name badge, fades in over the stream -->
-        <Border x:Name="PresenterBadge" Visibility="Collapsed" Background="#B3000000" CornerRadius="10" Padding="16,8"
-                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24">
-            <TextBlock x:Name="PresenterText" FontSize="18" />
-        </Border>
-
-        <!-- Invisible focus target so keyboard shortcuts always work -->
+        <!-- Invisible focus target so keyboard shortcuts work when nothing else has focus -->
         <Button x:Name="FocusSink" Width="1" Height="1" Opacity="0" IsTabStop="True" HorizontalAlignment="Left" VerticalAlignment="Top" />
     </Grid>
 </Window>

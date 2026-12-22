@@ -19,16 +19,18 @@ public sealed class MiracastService : IDisposable
 
     public MiracastService(AppSettings settings) => _settings = settings;
 
-    /// <summary>Short human readable state for the status bar.</summary>
-    public event Action<string>? StatusChanged;
+    public event Action<ServiceStatus>? StatusChanged;
 
-    /// <summary>A device asked for a PIN. Empty string clears the PIN from the screen.</summary>
-    public event Action<string>? PinRequested;
+    /// <summary>A device started connecting. Argument: device name.</summary>
+    public event Action<string>? ConnectionStarted;
 
-    /// <summary>Video from a device is ready to show. Arguments: media source, presenter name.</summary>
+    /// <summary>A device must type a PIN. Arguments: PIN, device name.</summary>
+    public event Action<string, string>? PinRequested;
+
+    /// <summary>Video from a device is ready to show. Arguments: media source, device name.</summary>
     public event Action<MediaSource, string>? StreamStarted;
 
-    /// <summary>The current presenter disconnected.</summary>
+    /// <summary>The presenter (or a device that was still connecting) went away.</summary>
     public event Action? StreamEnded;
 
     public async Task StartAsync()
@@ -38,20 +40,7 @@ public sealed class MiracastService : IDisposable
             _receiver = new MiracastReceiver();
             _receiver.StatusChanged += OnReceiverStatusChanged;
 
-            var settings = _receiver.GetDefaultSettings();
-            settings.FriendlyName = _settings.EffectiveRoomName;
-            settings.ModelName = "BeamRoom";
-            settings.ModelNumber = typeof(MiracastService).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
-            settings.AuthorizationMethod = _settings.RequirePin
-                ? MiracastReceiverAuthorizationMethod.PinDisplayRequired
-                : MiracastReceiverAuthorizationMethod.None;
-            settings.RequireAuthorizationFromKnownTransmitters = _settings.RequirePin;
-
-            var apply = await _receiver.DisconnectAllAndApplySettingsAsync(settings);
-            if (apply.Status != MiracastReceiverApplySettingsStatus.Success)
-            {
-                Log.Warn($"Miracast settings not fully applied: {apply.Status} {apply.ExtendedError?.Message}");
-            }
+            await ApplySettingsAsync();
 
             var status = await _receiver.GetStatusAsync();
             Log.Info($"Miracast Wi-Fi support: {status.WiFiStatus}, listening: {status.ListeningStatus}, " +
@@ -59,7 +48,7 @@ public sealed class MiracastService : IDisposable
 
             if (status.WiFiStatus == MiracastReceiverWiFiStatus.MiracastNotSupported)
             {
-                Report("Miracast: not supported by this PC's Wi-Fi");
+                Report("Miracast not supported by this Wi-Fi", StatusLevel.Error);
                 return;
             }
 
@@ -75,17 +64,52 @@ public sealed class MiracastService : IDisposable
             if (start.Status != MiracastReceiverSessionStartStatus.Success)
             {
                 Log.Error($"Miracast session failed to start: {start.Status}", start.ExtendedError);
-                Report($"Miracast: failed to start ({start.Status})");
+                Report($"Miracast failed to start ({start.Status})", StatusLevel.Error);
                 return;
             }
 
             Log.Info($"Miracast receiver listening as \"{_settings.EffectiveRoomName}\"");
-            Report("Miracast: ready");
+            Report("Miracast ready", StatusLevel.Ok);
         }
         catch (Exception ex)
         {
             Log.Error("Miracast receiver could not start", ex);
-            Report("Miracast: unavailable (see log)");
+            Report("Miracast unavailable", StatusLevel.Error);
+        }
+    }
+
+    /// <summary>Applies the room name and PIN setting. Disconnects anyone currently connected.</summary>
+    public async Task ApplySettingsAsync()
+    {
+        if (_receiver is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var settings = _receiver.GetDefaultSettings();
+            settings.FriendlyName = _settings.EffectiveRoomName;
+            settings.ModelName = "BeamRoom";
+            settings.ModelNumber = typeof(MiracastService).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+            settings.AuthorizationMethod = _settings.RequirePin
+                ? MiracastReceiverAuthorizationMethod.PinDisplayRequired
+                : MiracastReceiverAuthorizationMethod.None;
+            settings.RequireAuthorizationFromKnownTransmitters = _settings.RequirePin;
+
+            var apply = await _receiver.DisconnectAllAndApplySettingsAsync(settings);
+            if (apply.Status == MiracastReceiverApplySettingsStatus.Success)
+            {
+                Log.Info($"Miracast settings applied: name \"{settings.FriendlyName}\", PIN {(_settings.RequirePin ? "on" : "off")}");
+            }
+            else
+            {
+                Log.Warn($"Miracast settings not fully applied: {apply.Status} {apply.ExtendedError?.Message}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not apply Miracast settings", ex);
         }
     }
 
@@ -99,23 +123,21 @@ public sealed class MiracastService : IDisposable
             _activeConnection = null;
         }
 
-        if (connection is null)
+        if (connection is not null)
         {
-            return;
-        }
-
-        try
-        {
-            Log.Info($"Disconnecting Miracast presenter {connection.Transmitter?.Name}");
-            connection.Disconnect(MiracastReceiverDisconnectReason.DisconnectedByUser);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Failed to disconnect Miracast presenter", ex);
+            try
+            {
+                Log.Info($"Disconnecting Miracast presenter {connection.Transmitter?.Name}");
+                connection.Disconnect(MiracastReceiverDisconnectReason.DisconnectedByUser);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Failed to disconnect Miracast presenter", ex);
+            }
         }
 
         StreamEnded?.Invoke();
-        Report("Miracast: ready");
+        Report("Miracast ready", StatusLevel.Ok);
     }
 
     private void OnReceiverStatusChanged(MiracastReceiver sender, object args)
@@ -127,11 +149,18 @@ public sealed class MiracastService : IDisposable
                 var status = await sender.GetStatusAsync();
                 Log.Info($"Miracast status changed: {status.ListeningStatus}");
 
-                if (status.ListeningStatus is MiracastReceiverListeningStatus.DisabledByPolicy
-                    or MiracastReceiverListeningStatus.TemporarilyDisabled
-                    or MiracastReceiverListeningStatus.NotListening)
+                switch (status.ListeningStatus)
                 {
-                    Report($"Miracast: {status.ListeningStatus}");
+                    case MiracastReceiverListeningStatus.DisabledByPolicy:
+                        Report("Miracast blocked by policy", StatusLevel.Error);
+                        break;
+                    case MiracastReceiverListeningStatus.TemporarilyDisabled:
+                    case MiracastReceiverListeningStatus.NotListening:
+                        Report("Miracast paused", StatusLevel.Warning);
+                        break;
+                    case MiracastReceiverListeningStatus.Listening:
+                        Report("Miracast ready", StatusLevel.Ok);
+                        break;
                 }
             }
             catch (Exception ex)
@@ -143,20 +172,24 @@ public sealed class MiracastService : IDisposable
 
     private void OnConnectionCreated(MiracastReceiverSession sender, MiracastReceiverConnectionCreatedEventArgs args)
     {
-        var name = args.Connection.Transmitter?.Name ?? "Unknown device";
+        var name = args.Connection.Transmitter?.Name ?? "a device";
         Log.Info($"Miracast connection from {name}");
 
         if (!string.IsNullOrEmpty(args.Pin))
         {
-            PinRequested?.Invoke(args.Pin);
+            PinRequested?.Invoke(args.Pin, name);
+        }
+        else
+        {
+            ConnectionStarted?.Invoke(name);
         }
 
-        Report($"Miracast: connecting {name}");
+        Report($"Connecting {name}", StatusLevel.Busy);
     }
 
     private void OnMediaSourceCreated(MiracastReceiverSession sender, MiracastReceiverMediaSourceCreatedEventArgs args)
     {
-        var name = args.Connection.Transmitter?.Name ?? "Unknown device";
+        var name = args.Connection.Transmitter?.Name ?? "a device";
 
         MiracastReceiverConnection? previous;
         lock (_gate)
@@ -179,36 +212,38 @@ public sealed class MiracastService : IDisposable
         }
 
         Log.Info($"Miracast stream started from {name}");
-        PinRequested?.Invoke(string.Empty);
         StreamStarted?.Invoke(args.MediaSource, name);
-        Report($"Miracast: {name} is presenting");
+        Report($"{name} is sharing", StatusLevel.Busy);
     }
 
     private void OnDisconnected(MiracastReceiverSession sender, MiracastReceiverDisconnectedEventArgs args)
     {
-        var name = args.Connection?.Transmitter?.Name ?? "Unknown device";
+        var name = args.Connection?.Transmitter?.Name ?? "a device";
         Log.Info($"Miracast disconnected: {name}");
 
-        bool wasActive;
+        bool endsSession;
         lock (_gate)
         {
-            wasActive = args.Connection is null || ReferenceEquals(_activeConnection, args.Connection);
-            if (wasActive)
+            // End the session when the presenter leaves, or when a device that never started
+            // streaming gives up. Ignore a stray device leaving while someone else presents.
+            endsSession = _activeConnection is null
+                || args.Connection is null
+                || ReferenceEquals(_activeConnection, args.Connection);
+
+            if (endsSession)
             {
                 _activeConnection = null;
             }
         }
 
-        PinRequested?.Invoke(string.Empty);
-
-        if (wasActive)
+        if (endsSession)
         {
             StreamEnded?.Invoke();
-            Report("Miracast: ready");
+            Report("Miracast ready", StatusLevel.Ok);
         }
     }
 
-    private void Report(string status) => StatusChanged?.Invoke(status);
+    private void Report(string text, StatusLevel level) => StatusChanged?.Invoke(new ServiceStatus(text, level));
 
     public void Dispose()
     {

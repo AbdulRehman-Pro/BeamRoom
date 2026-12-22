@@ -16,29 +16,46 @@ public sealed class AirPlayService : IDisposable
     private readonly AppSettings _settings;
     private readonly CancellationTokenSource _cts = new();
     private Process? _process;
+    private int _supervising;
 
     public AirPlayService(AppSettings settings) => _settings = settings;
 
-    public event Action<string>? StatusChanged;
+    public event Action<ServiceStatus>? StatusChanged;
 
     public Task StartAsync()
     {
         if (!_settings.AirPlay.Enabled)
         {
-            Report("AirPlay: off");
+            Report("AirPlay off", StatusLevel.Off);
             return Task.CompletedTask;
         }
 
-        var path = _settings.AirPlay.ResolvedUxPlayPath;
-        if (!File.Exists(path))
+        if (!File.Exists(_settings.AirPlay.ResolvedUxPlayPath))
         {
-            Log.Warn($"UxPlay not found at {path}. AirPlay is disabled until it is installed.");
-            Report("AirPlay: UxPlay not installed");
+            Log.Warn($"UxPlay not found at {_settings.AirPlay.ResolvedUxPlayPath}. AirPlay is disabled until it is installed.");
+            Report("AirPlay needs UxPlay", StatusLevel.Warning);
             return Task.CompletedTask;
         }
 
-        _ = Task.Run(() => SuperviseAsync(path, _cts.Token));
+        if (Interlocked.Exchange(ref _supervising, 1) == 0)
+        {
+            _ = Task.Run(() => SuperviseAsync(_cts.Token));
+        }
+
         return Task.CompletedTask;
+    }
+
+    /// <summary>Applies a new room name or UxPlay path: restarts UxPlay, or starts it if it was not running.</summary>
+    public void Reconfigure()
+    {
+        if (Volatile.Read(ref _supervising) == 1)
+        {
+            Restart();
+        }
+        else
+        {
+            _ = StartAsync();
+        }
     }
 
     /// <summary>Drops the current AirPlay presenter by restarting UxPlay.</summary>
@@ -46,10 +63,11 @@ public sealed class AirPlayService : IDisposable
     {
         try
         {
-            if (_process is { HasExited: false })
+            var process = _process;
+            if (process is { HasExited: false })
             {
-                Log.Info("Restarting UxPlay to end the AirPlay session");
-                _process.Kill(entireProcessTree: true);
+                Log.Info("Restarting UxPlay");
+                process.Kill(entireProcessTree: true);
             }
         }
         catch (Exception ex)
@@ -58,55 +76,61 @@ public sealed class AirPlayService : IDisposable
         }
     }
 
-    private async Task SuperviseAsync(string path, CancellationToken ct)
+    private async Task SuperviseAsync(CancellationToken ct)
     {
         var delay = MinRestartDelay;
 
-        while (!ct.IsCancellationRequested)
+        try
         {
-            var startedAt = DateTime.UtcNow;
+            while (!ct.IsCancellationRequested)
+            {
+                var path = _settings.AirPlay.ResolvedUxPlayPath;
+                if (!File.Exists(path))
+                {
+                    Log.Warn($"UxPlay not found at {path}, AirPlay stopped");
+                    Report("AirPlay needs UxPlay", StatusLevel.Warning);
+                    return;
+                }
 
-            try
-            {
-                using var process = StartUxPlay(path);
-                _process = process;
-                Report("AirPlay: ready");
+                var startedAt = DateTime.UtcNow;
+                try
+                {
+                    using var process = StartUxPlay(path);
+                    _process = process;
+                    Report("AirPlay ready", StatusLevel.Ok);
 
-                await process.WaitForExitAsync(ct);
-                Log.Warn($"UxPlay exited with code {process.ExitCode}");
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                Log.Error("UxPlay failed to start", ex);
-            }
-            finally
-            {
-                _process = null;
-            }
+                    await process.WaitForExitAsync(ct);
+                    Log.Warn($"UxPlay exited with code {process.ExitCode}");
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("UxPlay failed to start", ex);
+                }
+                finally
+                {
+                    _process = null;
+                }
 
-            if (ct.IsCancellationRequested)
-            {
-                break;
-            }
+                // Reset the back off after a healthy run, grow it when UxPlay keeps crashing.
+                delay = DateTime.UtcNow - startedAt > HealthyRunTime
+                    ? MinRestartDelay
+                    : TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, MaxRestartDelay.TotalSeconds));
 
-            // Reset the back off after a healthy run, grow it when UxPlay keeps crashing.
-            delay = DateTime.UtcNow - startedAt > HealthyRunTime
-                ? MinRestartDelay
-                : TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, MaxRestartDelay.TotalSeconds));
-
-            Report("AirPlay: restarting");
-            try
-            {
+                Report("AirPlay restarting", StatusLevel.Busy);
                 await Task.Delay(delay, ct);
             }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
+        }
+        catch (OperationCanceledException)
+        {
+            // App is closing.
+        }
+        finally
+        {
+            Volatile.Write(ref _supervising, 0);
         }
     }
 
@@ -142,7 +166,7 @@ public sealed class AirPlayService : IDisposable
         return process;
     }
 
-    private void Report(string status) => StatusChanged?.Invoke(status);
+    private void Report(string text, StatusLevel level) => StatusChanged?.Invoke(new ServiceStatus(text, level));
 
     public void Dispose()
     {

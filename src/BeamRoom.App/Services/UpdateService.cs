@@ -21,6 +21,7 @@ public sealed class UpdateService : IDisposable
 
     private static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan BusyRetryDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan InstallNoticeDelay = TimeSpan.FromSeconds(4);
 
     private static readonly Regex InstallerName = new(
         @"^BeamRoom-Setup-(?<version>\d+\.\d+\.\d+(\.\d+)?)-(?<arch>x64|arm64)\.exe$",
@@ -39,7 +40,10 @@ public sealed class UpdateService : IDisposable
         _isBusy = isBusy;
     }
 
-    public event Action<string>? StatusChanged;
+    public event Action<ServiceStatus>? StatusChanged;
+
+    /// <summary>Raised a few seconds before a silent install so the TV can show a notice. Argument: new version.</summary>
+    public event Action<string>? InstallAnnounced;
 
     /// <summary>Raised right after the installer starts. The app must exit so files can be replaced.</summary>
     public event Action? InstallStarting;
@@ -53,11 +57,11 @@ public sealed class UpdateService : IDisposable
     {
         if (!_settings.Enabled)
         {
-            Report("Updates: off");
+            Report("Updates off", StatusLevel.Off);
             return;
         }
 
-        Report($"Updates: {_settings.EffectiveChannel} channel");
+        Report($"v{CurrentVersion.ToString(3)}", StatusLevel.Ok);
         _ = Task.Run(() => RunScheduleAsync(_cts.Token));
     }
 
@@ -91,28 +95,28 @@ public sealed class UpdateService : IDisposable
 
         try
         {
-            Report("Updates: checking");
+            Report("Checking for updates", StatusLevel.Busy);
             var update = await FindUpdateAsync(ct);
 
             if (update is null)
             {
                 Log.Info($"No update found on the {_settings.EffectiveChannel} channel (current {CurrentVersion.ToString(3)})");
-                Report($"Up to date (v{CurrentVersion.ToString(3)})");
+                Report($"Up to date, v{CurrentVersion.ToString(3)}", StatusLevel.Ok);
                 return;
             }
 
             Log.Info($"Update {update.Version} found: {update.InstallerName}");
-            Report($"Updates: downloading v{update.Version.ToString(3)}");
+            Report($"Downloading v{update.Version.ToString(3)}", StatusLevel.Busy);
             var installer = await DownloadAndVerifyAsync(update, ct);
 
             // Never interrupt a presentation.
             while (_isBusy())
             {
-                Report($"Updates: v{update.Version.ToString(3)} will install when sharing ends");
+                Report($"v{update.Version.ToString(3)} installs when sharing ends", StatusLevel.Busy);
                 await Task.Delay(BusyRetryDelay, ct);
             }
 
-            RunInstaller(installer);
+            await RunInstallerAsync(installer, update.Version.ToString(3), ct);
         }
         catch (OperationCanceledException)
         {
@@ -121,7 +125,7 @@ public sealed class UpdateService : IDisposable
         catch (Exception ex)
         {
             Log.Error("Update check failed", ex);
-            Report(manual ? "Updates: check failed (see log)" : $"v{CurrentVersion.ToString(3)}");
+            Report(manual ? "Update check failed" : $"v{CurrentVersion.ToString(3)}", manual ? StatusLevel.Warning : StatusLevel.Ok);
         }
         finally
         {
@@ -234,13 +238,16 @@ public sealed class UpdateService : IDisposable
         throw new InvalidOperationException($"{fileName} is not listed in {ChecksumsFile}");
     }
 
-    private void RunInstaller(string installer)
+    private async Task RunInstallerAsync(string installer, string version, CancellationToken ct)
     {
         Directory.CreateDirectory(Log.Directory);
         var installLog = Path.Combine(Log.Directory, $"update-install-{DateTime.Now:yyyyMMdd-HHmmss}.log");
 
+        Report($"Installing v{version}", StatusLevel.Busy);
+        InstallAnnounced?.Invoke(version);
+        await Task.Delay(InstallNoticeDelay, ct);
+
         Log.Info($"Starting silent install: {installer}");
-        Report("Updates: installing, BeamRoom will restart");
 
         Process.Start(new ProcessStartInfo(installer)
         {
@@ -262,7 +269,7 @@ public sealed class UpdateService : IDisposable
         return client;
     }
 
-    private void Report(string status) => StatusChanged?.Invoke(status);
+    private void Report(string text, StatusLevel level) => StatusChanged?.Invoke(new ServiceStatus(text, level));
 
     public void Dispose()
     {
