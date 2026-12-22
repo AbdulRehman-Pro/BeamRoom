@@ -29,6 +29,9 @@ jobs:
       matrix:
         arch: [x64, arm64]
 
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -61,27 +64,91 @@ jobs:
           --self-contained true
           -o publish/BeamRoom-win-${{ matrix.arch }}
 
-      # Upload the app folder itself. GitHub zips artifacts on download, so this
-      # gives a single zip with BeamRoom.exe at the top level.
-      - name: Upload build artifact
+      # Portable build: the app folder itself. GitHub zips artifacts on download,
+      # so this gives a single zip with BeamRoom.exe at the top level.
+      - name: Upload portable build
         uses: actions/upload-artifact@v7
         with:
-          name: BeamRoom-${{ steps.version.outputs.value }}-win-${{ matrix.arch }}
+          name: BeamRoom-${{ steps.version.outputs.value }}-win-${{ matrix.arch }}-portable
           path: publish/BeamRoom-win-${{ matrix.arch }}/
           retention-days: 30
 
-      # Releases need a real zip file to attach, so only build one for tags.
-      - name: Package release zip
-        if: github.ref_type == 'tag'
+      - name: Install Inno Setup
         shell: pwsh
         run: |
-          $name = "BeamRoom-${{ steps.version.outputs.value }}-win-${{ matrix.arch }}"
-          Compress-Archive -Path "publish/BeamRoom-win-${{ matrix.arch }}/*" -DestinationPath "$name.zip"
-          "ZIP_NAME=$name.zip" >> $env:GITHUB_ENV
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y | Out-Null
+            $iscc = Get-ChildItem "C:\Program Files*\Inno Setup*\ISCC.exe" | Select-Object -First 1
+          }
+          Write-Host "Using $($iscc.FullName)"
+          "ISCC=$($iscc.FullName)" >> $env:GITHUB_ENV
 
-      - name: Attach to GitHub release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+      - name: Build installer
+        shell: pwsh
+        run: >
+          & $env:ISCC
+          /DAppVersion=${{ steps.version.outputs.value }}
+          /DArch=${{ matrix.arch }}
+          installer/BeamRoom.iss
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
         with:
-          files: ${{ env.ZIP_NAME }}
-          generate_release_notes: true
+          name: BeamRoom-Setup-${{ steps.version.outputs.value }}-${{ matrix.arch }}
+          path: installer-output/*.exe
+          retention-days: 30
+
+      - name: Package portable zip for release
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Compress-Archive -Path "publish/BeamRoom-win-${{ matrix.arch }}/*" -DestinationPath "release/BeamRoom-${{ steps.version.outputs.value }}-win-${{ matrix.arch }}-portable.zip"
+          Copy-Item installer-output/*.exe release/
+
+      - name: Stage release files
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.arch }}
+          path: release/*
+          retention-days: 1
+
+  # Publishes plain .exe installers (not zipped) on the GitHub Releases page.
+  # Pushes to main update the "latest" pre-release; version tags create a full release.
+  release:
+    name: Publish release
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download release files
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          ls -la release
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            gh release create "${{ github.ref_name }}" release/* \
+              --repo "$REPO" \
+              --title "BeamRoom $VERSION" \
+              --generate-notes
+          else
+            gh release delete latest --repo "$REPO" --cleanup-tag --yes || true
+            gh release create latest release/* \
+              --repo "$REPO" \
+              --target "${{ github.sha }}" \
+              --prerelease \
+              --title "Latest build ($VERSION)" \
+              --notes "Automatic build of the latest commit on main (${GITHUB_SHA::7}). Download the Setup .exe for your PC (x64 for most laptops)."
+          fi

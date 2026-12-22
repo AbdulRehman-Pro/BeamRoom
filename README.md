@@ -101,12 +101,22 @@ flowchart LR
 - Recommended: an **Ethernet** connection to the office network, so the Wi-Fi card is free for Miracast phone connections.
 - The network profile set to **Private**, so presenters on the same network can reach the receiver.
 
-### 2. Download BeamRoom
+### 2. Install BeamRoom
 
-- **Latest build:** open [Actions](https://github.com/AbdulRehman-Pro/BeamRoom/actions/workflows/build.yml), choose the newest successful run, and download the `win-x64` build from *Artifacts*.
-- **Releases:** tagged versions are published on the [Releases](https://github.com/AbdulRehman-Pro/BeamRoom/releases) page.
+Download the installer from the [Releases](https://github.com/AbdulRehman-Pro/BeamRoom/releases) page:
 
-Extract the zip anywhere (for example `C:\BeamRoom`) and run `BeamRoom.exe`. No installer or runtime is needed.
+| Release | When to use it |
+|---|---|
+| [**Latest build**](https://github.com/AbdulRehman-Pro/BeamRoom/releases/tag/latest) | Rebuilt on every change to `main`, for testing |
+| Versioned releases (`v0.2.0`, ...) | Stable versions for the meeting room |
+
+1. Download `BeamRoom-Setup-<version>-x64.exe` (use `arm64` only on ARM laptops).
+2. Run it. The installer is not code signed yet, so Windows SmartScreen may say *Windows protected your PC*. Choose **More info**, then **Run anyway**.
+3. Keep **Start BeamRoom automatically when Windows starts** checked on the TV laptop.
+
+The installer includes everything BeamRoom needs (.NET and the Windows App SDK), adds Start menu shortcuts for the app and its room settings, and keeps your room settings when you upgrade.
+
+**Portable option:** each release also has a `-portable.zip`. Extract it anywhere and run `BeamRoom.exe`, no install needed.
 
 ### 3. Enable AirPlay (optional, for Apple devices)
 
@@ -122,7 +132,7 @@ BeamRoom starts UxPlay with the room name and restarts it automatically if it ex
 
 ### 4. Name the room
 
-Edit `appsettings.json` next to `BeamRoom.exe`:
+Open **BeamRoom room settings** from the Start menu (or edit `appsettings.json` next to `BeamRoom.exe`), then restart BeamRoom:
 
 ```json
 {
@@ -176,13 +186,20 @@ Requirements: Windows 10/11, the [.NET 10 SDK](https://dotnet.microsoft.com/down
 dotnet publish src/BeamRoom.App/BeamRoom.App.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -o publish
 ```
 
-Every push to `main` builds x64 and ARM64 packages in GitHub Actions. Pushing a tag such as `v0.2.0` also creates a GitHub release with the zips attached.
+Every push to `main` builds x64 and ARM64 installers and portable zips in GitHub Actions and publishes them to the **Latest build** pre-release. Pushing a tag such as `v0.2.0` creates a versioned release.
+
+To build the installer locally, install [Inno Setup](https://jrsoftware.org/isinfo.php), publish as above to `publish/BeamRoom-win-x64`, then run:
+
+```bash
+iscc /DAppVersion=0.1.0 /DArch=x64 installer\BeamRoom.iss
+```
 
 ## Project structure
 
 ```text
 BeamRoom/
-├── .github/workflows/build.yml   CI build and release
+├── .github/workflows/build.yml   CI build, installer and releases
+├── installer/BeamRoom.iss        Windows installer (Inno Setup)
 ├── BeamRoom.sln
 └── src/BeamRoom.App/
     ├── App.xaml(.cs)             App entry, global error logging
@@ -201,6 +218,8 @@ BeamRoom/
 - [x] Miracast receiver with takeover and PIN
 - [x] Supervised AirPlay receiver
 - [x] Idle screen, shortcuts, logs, CI builds
+- [x] Windows installer with auto start
+- [ ] Code signed installer (removes the SmartScreen warning)
 - [ ] Session awareness for AirPlay (show presenter, hide idle screen while Apple devices present)
 - [ ] Idle timeout for frozen sessions and auto start at Windows sign in
 - [ ] Browser based sharing for laptops (WebRTC) as a fallback when Miracast is unavailable
