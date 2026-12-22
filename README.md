@@ -103,7 +103,7 @@ flowchart LR
 
 ### 2. Download BeamRoom
 
-- **Latest build:** open [Actions](https://github.com/AbdulRehman-Pro/BeamRoom/actions/workflows/build.yml), choose the newest successful run, and download `BeamRoom-win-x64` from *Artifacts*.
+- **Latest build:** open [Actions](https://github.com/AbdulRehman-Pro/BeamRoom/actions/workflows/build.yml), choose the newest successful run, and download the `win-x64` build from *Artifacts*.
 - **Releases:** tagged versions are published on the [Releases](https://github.com/AbdulRehman-Pro/BeamRoom/releases) page.
 
 Extract the zip anywhere (for example `C:\BeamRoom`) and run `BeamRoom.exe`. No installer or runtime is needed.

@@ -61,19 +61,23 @@ jobs:
           --self-contained true
           -o publish/BeamRoom-win-${{ matrix.arch }}
 
-      - name: Package zip
+      # Upload the app folder itself. GitHub zips artifacts on download, so this
+      # gives a single zip with BeamRoom.exe at the top level.
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: BeamRoom-${{ steps.version.outputs.value }}-win-${{ matrix.arch }}
+          path: publish/BeamRoom-win-${{ matrix.arch }}/
+          retention-days: 30
+
+      # Releases need a real zip file to attach, so only build one for tags.
+      - name: Package release zip
+        if: github.ref_type == 'tag'
         shell: pwsh
         run: |
           $name = "BeamRoom-${{ steps.version.outputs.value }}-win-${{ matrix.arch }}"
           Compress-Archive -Path "publish/BeamRoom-win-${{ matrix.arch }}/*" -DestinationPath "$name.zip"
           "ZIP_NAME=$name.zip" >> $env:GITHUB_ENV
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: BeamRoom-win-${{ matrix.arch }}
-          path: ${{ env.ZIP_NAME }}
-          retention-days: 30
 
       - name: Attach to GitHub release
         if: github.ref_type == 'tag'
