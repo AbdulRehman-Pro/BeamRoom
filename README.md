@@ -121,17 +121,21 @@ The installer includes everything BeamRoom needs (.NET and the Windows App SDK),
 
 **Portable option:** each release also has a `-portable.zip`. Extract it anywhere and run `BeamRoom.exe`, no install needed.
 
-### 3. Enable AirPlay (optional, for Apple devices)
+### 3. AirPlay for iPhone, iPad and Mac
 
-AirPlay support uses UxPlay, which is installed separately:
+AirPlay is built in. The x64 installer includes the open source [UxPlay](https://github.com/FDH2/UxPlay) receiver
+(option **AirPlay support**, checked by default), and BeamRoom starts it automatically with the room name.
+UxPlay 1.74 has its own device discovery, so Apple's Bonjour service is **not** needed.
 
-1. Install Apple's **Bonjour** service (needed for Screen Mirroring discovery).
-2. Build or install **UxPlay for Windows** by following the Windows (MSYS2) section of the
-   [UxPlay README](https://github.com/FDH2/UxPlay).
-3. Point `AirPlay.UxPlayPath` in `appsettings.json` to your `uxplay.exe`.
-4. Allow UxPlay through Windows Firewall on Private networks when prompted.
+The first time an Apple device connects, Windows may ask whether `uxplay.exe` can use the network.
+Choose **Allow** for **Private networks**. If iPhones still do not see the room, add the rule from an
+administrator PowerShell:
 
-BeamRoom starts UxPlay with the room name and restarts it automatically if it exits.
+```powershell
+New-NetFirewallRule -DisplayName "BeamRoom AirPlay" -Direction Inbound -Program "$env:LOCALAPPDATA\Programs\BeamRoom\uxplay\bin\uxplay.exe" -Action Allow -Profile Private
+```
+
+AirPlay video opens fullscreen on the TV. AirPlay is not bundled in ARM64 builds yet.
 
 ### 4. Name the room
 
@@ -147,7 +151,7 @@ Everything in Settings is stored in `appsettings.json` next to `BeamRoom.exe` (a
   "KeepDisplayAwake": true,
   "AirPlay": {
     "Enabled": true,
-    "UxPlayPath": "C:\\msys64\\ucrt64\\bin\\uxplay.exe",
+    "UxPlayPath": "",
     "ExtraArgs": []
   },
   "Updates": {
@@ -165,8 +169,8 @@ Everything in Settings is stored in `appsettings.json` next to `BeamRoom.exe` (a
 | `StartFullScreen` | Open fullscreen on launch. |
 | `KeepDisplayAwake` | Prevent sleep and display timeout while running. |
 | `AirPlay.Enabled` | Run the AirPlay receiver. |
-| `AirPlay.UxPlayPath` | Path to `uxplay.exe`. Relative paths resolve from the BeamRoom folder. |
-| `AirPlay.ExtraArgs` | Extra UxPlay options, for example `["-fs"]` for fullscreen AirPlay video. |
+| `AirPlay.UxPlayPath` | Empty uses the bundled UxPlay. Set a full path to use another `uxplay.exe`. |
+| `AirPlay.ExtraArgs` | UxPlay options. Empty uses `["-vs", "d3d11videosink", "-fs"]` (fullscreen on the TV). |
 | `Updates.Enabled` | Install new versions automatically. |
 | `Updates.Channel` | `latest` for every build, `stable` for versioned releases only. |
 | `Updates.CheckIntervalHours` | How often to check for updates. |
@@ -213,7 +217,7 @@ Press `Ctrl + Shift + U` on the TV laptop to check right away. The status bar sh
 | Room does not appear in Win + K | Wireless Display feature installed, network profile is Private, the Connect app is closed |
 | Phones cannot find the room | Phone Wi-Fi is on, and the TV laptop's Wi-Fi adapter is enabled (Miracast for phones uses Wi-Fi Direct) |
 | Connects but stutters | Use Ethernet on the TV laptop, move away from crowded 2.4 GHz Wi-Fi |
-| iPhone does not see the room | Bonjour installed, UxPlay path correct, firewall allows UxPlay, iPhone on the same network |
+| iPhone does not see the room | AirPlay chip says ready, firewall allows `uxplay.exe` on Private networks, iPhone on the same network, Wi-Fi has no client isolation |
 | Anything else | Logs are in `%LOCALAPPDATA%\BeamRoom\logs` |
 
 ## Building from source
@@ -274,7 +278,7 @@ BeamRoom/
 
 ## Acknowledgements
 
-- [UxPlay](https://github.com/FDH2/UxPlay) for the open source AirPlay mirroring server. UxPlay is licensed under GPL 3.0 and is installed and run as a separate program; it is not bundled with BeamRoom.
+- [UxPlay](https://github.com/FDH2/UxPlay) for the open source AirPlay mirroring server. UxPlay is licensed under GPL 3.0. BeamRoom ships it as a separate program in its `uxplay` folder, together with its license, the exact source commit and notices for the GStreamer and FFmpeg libraries it uses.
 - Microsoft Windows App SDK and the Miracast receiver APIs.
 
 AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc. Miracast is a trademark of the Wi-Fi Alliance. BeamRoom is not affiliated with either.
