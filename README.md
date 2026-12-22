@@ -1,0 +1,216 @@
+<div align="center">
+
+# BeamRoom
+
+**Wireless screen sharing for meeting rooms. Any device, no apps to install.**
+
+Turn any Windows PC connected to a TV into a reliable meeting room receiver for
+iPhone, iPad, Mac, Windows and Android, using the casting features those devices already have.
+
+[![Build](https://github.com/AbdulRehman-Pro/BeamRoom/actions/workflows/build.yml/badge.svg)](https://github.com/AbdulRehman-Pro/BeamRoom/actions/workflows/build.yml)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4)
+![WinUI](https://img.shields.io/badge/UI-WinUI%203-5C2D91)
+![Status](https://img.shields.io/badge/status-early%20preview-orange)
+
+</div>
+
+---
+
+## Why BeamRoom
+
+Meeting rooms usually rely on the TV's built in casting or a third party mirroring app. In practice that means:
+
+- Devices that **sometimes connect and sometimes do not**
+- Sessions that **hang** in the middle of a presentation
+- A TV that stays **stuck on one person's laptop**, so nobody else can share
+- Every presenter needing a **different app** depending on their device
+
+BeamRoom fixes this from the receiver side. A spare laptop or mini PC is connected to the TV over HDMI
+and runs BeamRoom fullscreen. People share with the button they already know:
+
+| Device | How to share | Protocol |
+|---|---|---|
+| iPhone, iPad | Control Center → **Screen Mirroring** → room name | AirPlay |
+| Mac | Control Center → **Screen Mirroring** → room name | AirPlay |
+| Windows laptop | Press **Win + K** → room name | Miracast |
+| Samsung, Xiaomi, Oppo, Vivo, Huawei and other Miracast phones | **Smart View** / **Cast** / **Wireless display** → room name | Miracast |
+
+> Google Pixel and stock Android phones only support Google Cast, which a Windows PC cannot receive.
+> Those devices are not supported yet. See the [roadmap](#roadmap).
+
+## Features
+
+- **Zero install for presenters.** Uses AirPlay and Miracast, built into almost every device.
+- **One presenter at a time, with takeover.** A new presenter replaces the current one, so the TV never stays stuck.
+- **Stop sharing from the room.** `Ctrl + Shift + D` on the TV laptop frees the screen instantly.
+- **Self healing.** The AirPlay receiver is supervised and restarted automatically if it stops.
+- **Optional PIN.** Show a PIN on the TV that Miracast presenters must enter before they appear.
+- **Room branded idle screen.** Large room name and simple per device instructions on the TV.
+- **Always on.** Keeps the TV laptop and display awake while running.
+- **Connection logs.** Every connect, disconnect and failure is written to a daily log for troubleshooting.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph Presenters
+        A[iPhone / iPad / Mac]
+        W[Windows laptop]
+        D[Miracast Android phone]
+    end
+
+    subgraph TV laptop running BeamRoom
+        U[AirPlay listener<br/>UxPlay, supervised]
+        M[Miracast listener<br/>Windows MiracastReceiver API]
+        S[Session control<br/>takeover, stop, PIN]
+        V[Fullscreen display]
+    end
+
+    A -- AirPlay --> U
+    W -- Miracast --> M
+    D -- Miracast --> M
+    U --> S
+    M --> S
+    S --> V
+    V -- HDMI --> TV[(Meeting room TV)]
+```
+
+| Component | Technology |
+|---|---|
+| App and UI | C#, .NET 10, WinUI 3 (Windows App SDK), unpackaged and self contained |
+| Miracast | `Windows.Media.Miracast.MiracastReceiver`, the engine behind "Project to this PC" |
+| AirPlay | [UxPlay](https://github.com/FDH2/UxPlay), an open source AirPlay mirroring server, run as a supervised process |
+| Video | `MediaPlayerElement` with real time playback |
+| CI | GitHub Actions builds x64 and ARM64 packages on every push |
+
+## Getting started
+
+### 1. Requirements for the TV laptop
+
+- Windows 10 version 2004 or later, or Windows 11
+- Miracast capable Wi-Fi and graphics drivers. Check with:
+
+  ```bash
+  netsh wlan show drivers
+  ```
+
+  `Wireless Display Supported` should be **Yes** for both the graphics driver and the Wi-Fi driver.
+- The **Wireless Display** optional feature:
+  Settings → System → Optional features → Add a feature → *Wireless Display*
+- Recommended: an **Ethernet** connection to the office network, so the Wi-Fi card is free for Miracast phone connections.
+- The network profile set to **Private**, so presenters on the same network can reach the receiver.
+
+### 2. Download BeamRoom
+
+- **Latest build:** open [Actions](https://github.com/AbdulRehman-Pro/BeamRoom/actions/workflows/build.yml), choose the newest successful run, and download `BeamRoom-win-x64` from *Artifacts*.
+- **Releases:** tagged versions are published on the [Releases](https://github.com/AbdulRehman-Pro/BeamRoom/releases) page.
+
+Extract the zip anywhere (for example `C:\BeamRoom`) and run `BeamRoom.exe`. No installer or runtime is needed.
+
+### 3. Enable AirPlay (optional, for Apple devices)
+
+AirPlay support uses UxPlay, which is installed separately:
+
+1. Install Apple's **Bonjour** service (needed for Screen Mirroring discovery).
+2. Build or install **UxPlay for Windows** by following the Windows (MSYS2) section of the
+   [UxPlay README](https://github.com/FDH2/UxPlay).
+3. Point `AirPlay.UxPlayPath` in `appsettings.json` to your `uxplay.exe`.
+4. Allow UxPlay through Windows Firewall on Private networks when prompted.
+
+BeamRoom starts UxPlay with the room name and restarts it automatically if it exits.
+
+### 4. Name the room
+
+Edit `appsettings.json` next to `BeamRoom.exe`:
+
+```json
+{
+  "RoomName": "Conference Room A",
+  "RequirePin": false,
+  "StartFullScreen": true,
+  "KeepDisplayAwake": true,
+  "AirPlay": {
+    "Enabled": true,
+    "UxPlayPath": "C:\\msys64\\ucrt64\\bin\\uxplay.exe",
+    "ExtraArgs": []
+  }
+}
+```
+
+| Setting | Description |
+|---|---|
+| `RoomName` | Name shown in Win + K, Screen Mirroring and Smart View. Empty uses the PC name. |
+| `RequirePin` | Require Miracast presenters to enter a PIN shown on the TV. |
+| `StartFullScreen` | Open fullscreen on launch. |
+| `KeepDisplayAwake` | Prevent sleep and display timeout while running. |
+| `AirPlay.Enabled` | Run the AirPlay receiver. |
+| `AirPlay.UxPlayPath` | Path to `uxplay.exe`. Relative paths resolve from the BeamRoom folder. |
+| `AirPlay.ExtraArgs` | Extra UxPlay options, for example `["-fs"]` for fullscreen AirPlay video. |
+
+> Close the built in Windows **Connect** app and any other casting receiver (for example AirDroid Cast) before running BeamRoom. Only one Miracast receiver can be active at a time.
+
+### Keyboard shortcuts (on the TV laptop)
+
+| Shortcut | Action |
+|---|---|
+| `F11` | Toggle fullscreen |
+| `Esc` | Leave fullscreen |
+| `Ctrl + Shift + D` | Stop sharing and free the TV |
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| Room does not appear in Win + K | Wireless Display feature installed, network profile is Private, the Connect app is closed |
+| Phones cannot find the room | Phone Wi-Fi is on, and the TV laptop's Wi-Fi adapter is enabled (Miracast for phones uses Wi-Fi Direct) |
+| Connects but stutters | Use Ethernet on the TV laptop, move away from crowded 2.4 GHz Wi-Fi |
+| iPhone does not see the room | Bonjour installed, UxPlay path correct, firewall allows UxPlay, iPhone on the same network |
+| Anything else | Logs are in `%LOCALAPPDATA%\BeamRoom\logs` |
+
+## Building from source
+
+Requirements: Windows 10/11, the [.NET 10 SDK](https://dotnet.microsoft.com/download), and optionally Visual Studio 2022 or later with the *WinUI application development* workload.
+
+```bash
+dotnet publish src/BeamRoom.App/BeamRoom.App.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -o publish
+```
+
+Every push to `main` builds x64 and ARM64 packages in GitHub Actions. Pushing a tag such as `v0.2.0` also creates a GitHub release with the zips attached.
+
+## Project structure
+
+```text
+BeamRoom/
+├── .github/workflows/build.yml   CI build and release
+├── BeamRoom.sln
+└── src/BeamRoom.App/
+    ├── App.xaml(.cs)             App entry, global error logging
+    ├── MainWindow.xaml(.cs)      Idle screen, video surface, shortcuts
+    ├── appsettings.json          Room configuration
+    └── Services/
+        ├── MiracastService.cs    Miracast receiver, takeover, PIN
+        ├── AirPlayService.cs     UxPlay supervisor with restart back off
+        ├── AppSettings.cs        Settings loading with safe defaults
+        ├── PowerManager.cs       Keep awake
+        └── Log.cs                Daily file logs
+```
+
+## Roadmap
+
+- [x] Miracast receiver with takeover and PIN
+- [x] Supervised AirPlay receiver
+- [x] Idle screen, shortcuts, logs, CI builds
+- [ ] Session awareness for AirPlay (show presenter, hide idle screen while Apple devices present)
+- [ ] Idle timeout for frozen sessions and auto start at Windows sign in
+- [ ] Browser based sharing for laptops (WebRTC) as a fallback when Miracast is unavailable
+- [ ] Support for Google Cast only Android phones
+- [ ] Split screen for two to four presenters
+- [ ] Multi room management
+
+## Acknowledgements
+
+- [UxPlay](https://github.com/FDH2/UxPlay) for the open source AirPlay mirroring server. UxPlay is licensed under GPL 3.0 and is installed and run as a separate program; it is not bundled with BeamRoom.
+- Microsoft Windows App SDK and the Miracast receiver APIs.
+
+AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc. Miracast is a trademark of the Wi-Fi Alliance. BeamRoom is not affiliated with either.
