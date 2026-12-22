@@ -14,6 +14,8 @@ public sealed class AppSettings
 
     public AirPlaySettings AirPlay { get; set; } = new();
 
+    public UpdateSettings Updates { get; set; } = new();
+
     /// <summary>Room name shown to senders. Falls back to the PC name.</summary>
     public string EffectiveRoomName =>
         string.IsNullOrWhiteSpace(RoomName) ? Environment.MachineName : RoomName.Trim();
@@ -54,6 +56,19 @@ public sealed class AppSettings
 
         return new AppSettings();
     }
+}
+
+public sealed class UpdateSettings
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>"latest" follows every build of main, "stable" only versioned releases.</summary>
+    public string Channel { get; set; } = "latest";
+
+    public int CheckIntervalHours { get; set; } = 6;
+
+    public string EffectiveChannel =>
+        string.Equals(Channel?.Trim(), "stable", StringComparison.OrdinalIgnoreCase) ? "stable" : "latest";
 }
 
 public sealed class AirPlaySettings

@@ -137,7 +137,8 @@ jobs:
           REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          ls -la release
+          # BeamRoom's auto updater refuses any installer not listed here.
+          (cd release && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           if [ "${{ github.ref_type }}" = "tag" ]; then
             gh release create "${{ github.ref_name }}" release/* \
               --repo "$REPO" \

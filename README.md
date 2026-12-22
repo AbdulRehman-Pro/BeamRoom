@@ -48,6 +48,7 @@ and runs BeamRoom fullscreen. People share with the button they already know:
 - **Optional PIN.** Show a PIN on the TV that Miracast presenters must enter before they appear.
 - **Room branded idle screen.** Large room name and simple per device instructions on the TV.
 - **Always on.** Keeps the TV laptop and display awake while running.
+- **Automatic updates.** Checks GitHub for new versions, verifies the download, and installs it silently when nobody is presenting.
 - **Connection logs.** Every connect, disconnect and failure is written to a daily log for troubleshooting.
 
 ## How it works
@@ -114,7 +115,7 @@ Download the installer from the [Releases](https://github.com/AbdulRehman-Pro/Be
 2. Run it. The installer is not code signed yet, so Windows SmartScreen may say *Windows protected your PC*. Choose **More info**, then **Run anyway**.
 3. Keep **Start BeamRoom automatically when Windows starts** checked on the TV laptop.
 
-The installer includes everything BeamRoom needs (.NET and the Windows App SDK), adds Start menu shortcuts for the app and its room settings, and keeps your room settings when you upgrade.
+The installer includes everything BeamRoom needs (.NET and the Windows App SDK), installs for the current Windows user (no administrator rights needed), adds Start menu shortcuts for the app and its room settings, and keeps your room settings when you upgrade.
 
 **Portable option:** each release also has a `-portable.zip`. Extract it anywhere and run `BeamRoom.exe`, no install needed.
 
@@ -144,6 +145,11 @@ Open **BeamRoom room settings** from the Start menu (or edit `appsettings.json` 
     "Enabled": true,
     "UxPlayPath": "C:\\msys64\\ucrt64\\bin\\uxplay.exe",
     "ExtraArgs": []
+  },
+  "Updates": {
+    "Enabled": true,
+    "Channel": "latest",
+    "CheckIntervalHours": 6
   }
 }
 ```
@@ -157,8 +163,34 @@ Open **BeamRoom room settings** from the Start menu (or edit `appsettings.json` 
 | `AirPlay.Enabled` | Run the AirPlay receiver. |
 | `AirPlay.UxPlayPath` | Path to `uxplay.exe`. Relative paths resolve from the BeamRoom folder. |
 | `AirPlay.ExtraArgs` | Extra UxPlay options, for example `["-fs"]` for fullscreen AirPlay video. |
+| `Updates.Enabled` | Install new versions automatically. |
+| `Updates.Channel` | `latest` for every build, `stable` for versioned releases only. |
+| `Updates.CheckIntervalHours` | How often to check for updates. |
 
 > Close the built in Windows **Connect** app and any other casting receiver (for example AirDroid Cast) before running BeamRoom. Only one Miracast receiver can be active at a time.
+
+### Automatic updates
+
+BeamRoom keeps itself up to date:
+
+1. About 30 seconds after starting, and then every few hours, it checks the GitHub releases of this repository.
+2. When a newer version exists, it downloads the installer for the PC's architecture and checks it against the release's `SHA256SUMS.txt`. A file that does not match is never run.
+3. It waits until nobody is presenting, then installs silently and restarts itself. The room settings are kept.
+
+Press `Ctrl + Shift + U` on the TV laptop to check right away. The status bar shows the current version and update progress, and every step is written to the log.
+
+```json
+"Updates": {
+  "Enabled": true,
+  "Channel": "latest",
+  "CheckIntervalHours": 6
+}
+```
+
+| Channel | Installs |
+|---|---|
+| `latest` | Every new build of `main` (good while testing) |
+| `stable` | Only versioned releases such as `v1.0.0` (recommended once the room is in daily use) |
 
 ### Keyboard shortcuts (on the TV laptop)
 
@@ -167,6 +199,7 @@ Open **BeamRoom room settings** from the Start menu (or edit `appsettings.json` 
 | `F11` | Toggle fullscreen |
 | `Esc` | Leave fullscreen |
 | `Ctrl + Shift + D` | Stop sharing and free the TV |
+| `Ctrl + Shift + U` | Check for updates now |
 
 ## Troubleshooting
 
@@ -208,6 +241,7 @@ BeamRoom/
     └── Services/
         ├── MiracastService.cs    Miracast receiver, takeover, PIN
         ├── AirPlayService.cs     UxPlay supervisor with restart back off
+        ├── UpdateService.cs      Auto update from GitHub Releases
         ├── AppSettings.cs        Settings loading with safe defaults
         ├── PowerManager.cs       Keep awake
         └── Log.cs                Daily file logs
@@ -219,6 +253,7 @@ BeamRoom/
 - [x] Supervised AirPlay receiver
 - [x] Idle screen, shortcuts, logs, CI builds
 - [x] Windows installer with auto start
+- [x] Automatic updates with checksum verification
 - [ ] Code signed installer (removes the SmartScreen warning)
 - [ ] Session awareness for AirPlay (show presenter, hide idle screen while Apple devices present)
 - [ ] Idle timeout for frozen sessions and auto start at Windows sign in

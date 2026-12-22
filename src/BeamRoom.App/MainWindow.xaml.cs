@@ -13,10 +13,15 @@ public sealed partial class MainWindow : Window
     private readonly AppSettings _settings;
     private readonly MiracastService _miracast;
     private readonly AirPlayService _airPlay;
+    private readonly UpdateService _updates;
     private readonly MediaPlayer _mediaPlayer;
+
+    private volatile bool _isPresenting;
+    private bool _isShutDown;
 
     private string _miracastStatus = "Miracast: starting";
     private string _airPlayStatus = "AirPlay: starting";
+    private string _updateStatus = $"v{UpdateService.CurrentVersion.ToString(3)}";
 
     public MainWindow()
     {
@@ -48,6 +53,14 @@ public sealed partial class MainWindow : Window
         _airPlay = new AirPlayService(_settings);
         _airPlay.StatusChanged += s => OnUi(() => { _airPlayStatus = s; RefreshStatus(); });
 
+        _updates = new UpdateService(_settings.Updates, () => _isPresenting);
+        _updates.StatusChanged += s => OnUi(() => { _updateStatus = s; RefreshStatus(); });
+        _updates.InstallStarting += () => OnUi(() =>
+        {
+            Shutdown();
+            Application.Current.Exit();
+        });
+
         RegisterShortcuts();
         RefreshStatus();
 
@@ -66,6 +79,7 @@ public sealed partial class MainWindow : Window
             FocusSink.Focus(FocusState.Programmatic);
             await _miracast.StartAsync();
             await _airPlay.StartAsync();
+            _updates.Start();
         };
 
         Closed += (_, _) => Shutdown();
@@ -73,6 +87,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowStream(MediaSource source, string presenter)
     {
+        _isPresenting = true;
         PinPanel.Visibility = Visibility.Collapsed;
         IdlePanel.Visibility = Visibility.Collapsed;
         Player.Visibility = Visibility.Visible;
@@ -93,6 +108,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowIdle()
     {
+        _isPresenting = false;
         _mediaPlayer.Pause();
         _mediaPlayer.Source = null;
 
@@ -108,13 +124,14 @@ public sealed partial class MainWindow : Window
         PinPanel.Visibility = string.IsNullOrEmpty(pin) ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void RefreshStatus() => StatusText.Text = $"{_miracastStatus}   |   {_airPlayStatus}";
+    private void RefreshStatus() => StatusText.Text = $"{_miracastStatus}   |   {_airPlayStatus}   |   {_updateStatus}";
 
     private void RegisterShortcuts()
     {
         AddShortcut(VirtualKey.F11, VirtualKeyModifiers.None, ToggleFullScreen);
         AddShortcut(VirtualKey.Escape, VirtualKeyModifiers.None, () => AppWindow.SetPresenter(AppWindowPresenterKind.Default));
         AddShortcut(VirtualKey.D, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, StopSharing);
+        AddShortcut(VirtualKey.U, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _ = _updates.CheckNowAsync());
     }
 
     private void AddShortcut(VirtualKey key, VirtualKeyModifiers modifiers, Action action)
@@ -147,7 +164,14 @@ public sealed partial class MainWindow : Window
 
     private void Shutdown()
     {
+        if (_isShutDown)
+        {
+            return;
+        }
+
+        _isShutDown = true;
         Log.Info("BeamRoom shutting down");
+        _updates.Dispose();
         _miracast.Dispose();
         _airPlay.Dispose();
         _mediaPlayer.Dispose();
