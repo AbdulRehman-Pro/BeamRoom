@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
     private readonly MediaPlayer _mediaPlayer;
 
     private volatile bool _isPresenting;
+    private string _presenter = string.Empty;
     private bool _isShutDown;
 
     private string _miracastStatus = "Miracast: starting";
@@ -41,7 +42,22 @@ public sealed partial class MainWindow : Window
             RealTimePlayback = true,
             AutoPlay = true,
         };
-        _mediaPlayer.MediaFailed += (_, e) => Log.Error($"Playback failed: {e.Error} {e.ErrorMessage}");
+        _mediaPlayer.MediaFailed += (_, e) =>
+        {
+            Log.Error($"Playback failed: {e.Error} {e.ErrorMessage} (0x{e.ExtendedErrorCode?.HResult:X8})");
+            OnUi(() => ShowConnecting($"Could not play video from {_presenter}. Details are in the log."));
+        };
+        _mediaPlayer.MediaOpened += (_, _) => Log.Info("Playback: media opened");
+        _mediaPlayer.PlaybackSession.PlaybackStateChanged += (session, _) =>
+            Log.Info($"Playback state: {session.PlaybackState}");
+        _mediaPlayer.PlaybackSession.NaturalVideoSizeChanged += (session, _) =>
+        {
+            Log.Info($"Playback: video size {session.NaturalVideoWidth}x{session.NaturalVideoHeight}");
+            if (session.NaturalVideoWidth > 0)
+            {
+                OnUi(() => ConnectingPanel.Visibility = Visibility.Collapsed);
+            }
+        };
         Player.SetMediaPlayer(_mediaPlayer);
 
         _miracast = new MiracastService(_settings);
@@ -88,9 +104,10 @@ public sealed partial class MainWindow : Window
     private void ShowStream(MediaSource source, string presenter)
     {
         _isPresenting = true;
+        _presenter = presenter;
         PinPanel.Visibility = Visibility.Collapsed;
         IdlePanel.Visibility = Visibility.Collapsed;
-        Player.Visibility = Visibility.Visible;
+        ShowConnecting($"Connecting to {presenter}...");
 
         PresenterText.Text = presenter;
         PresenterBadge.Visibility = Visibility.Visible;
@@ -104,6 +121,27 @@ public sealed partial class MainWindow : Window
         timer.IsRepeating = false;
         timer.Tick += (_, _) => PresenterBadge.Visibility = Visibility.Collapsed;
         timer.Start();
+
+        // If no video arrives, say so on screen instead of showing a black TV.
+        var watchdog = DispatcherQueue.CreateTimer();
+        watchdog.Interval = TimeSpan.FromSeconds(15);
+        watchdog.IsRepeating = false;
+        watchdog.Tick += (_, _) =>
+        {
+            var session = _mediaPlayer.PlaybackSession;
+            if (_isPresenting && session.NaturalVideoWidth == 0)
+            {
+                Log.Warn($"No video from {presenter} after 15 s (state {session.PlaybackState})");
+                ShowConnecting($"Connected to {presenter}, but no video is arriving yet.");
+            }
+        };
+        watchdog.Start();
+    }
+
+    private void ShowConnecting(string message)
+    {
+        ConnectingText.Text = message;
+        ConnectingPanel.Visibility = Visibility.Visible;
     }
 
     private void ShowIdle()
@@ -112,7 +150,7 @@ public sealed partial class MainWindow : Window
         _mediaPlayer.Pause();
         _mediaPlayer.Source = null;
 
-        Player.Visibility = Visibility.Collapsed;
+        ConnectingPanel.Visibility = Visibility.Collapsed;
         PresenterBadge.Visibility = Visibility.Collapsed;
         IdlePanel.Visibility = Visibility.Visible;
         FocusSink.Focus(FocusState.Programmatic);

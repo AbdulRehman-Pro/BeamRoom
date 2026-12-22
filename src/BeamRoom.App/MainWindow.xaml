@@ -6,8 +6,19 @@
 
     <Grid x:Name="RootGrid" Background="#0B0E14">
 
+        <!-- Live presentation from a Miracast device.
+             Always visible and kept behind the idle screen: a MediaPlayerElement that starts
+             collapsed can fail to draw video after it is shown. -->
+        <MediaPlayerElement x:Name="Player" AreTransportControlsEnabled="False" Stretch="Uniform" />
+
+        <!-- Shown between "device connected" and the first video frame -->
+        <StackPanel x:Name="ConnectingPanel" Visibility="Collapsed" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <ProgressRing IsActive="True" Width="56" Height="56" />
+            <TextBlock x:Name="ConnectingText" FontSize="28" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="900" />
+        </StackPanel>
+
         <!-- Idle screen: shown when nobody is presenting -->
-        <Grid x:Name="IdlePanel" Padding="64">
+        <Grid x:Name="IdlePanel" Padding="64" Background="#0B0E14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -66,9 +77,6 @@
                 <TextBlock Text="F11 fullscreen  |  Ctrl+Shift+D stop sharing  |  Ctrl+Shift+U check for updates" FontSize="16" Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Right" />
             </Grid>
         </Grid>
-
-        <!-- Live presentation from a Miracast device -->
-        <MediaPlayerElement x:Name="Player" Visibility="Collapsed" AreTransportControlsEnabled="False" Stretch="Uniform" />
 
         <!-- Presenter name badge, fades in over the stream -->
         <Border x:Name="PresenterBadge" Visibility="Collapsed" Background="#B3000000" CornerRadius="10" Padding="16,8"
