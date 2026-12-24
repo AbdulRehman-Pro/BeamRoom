@@ -25,7 +25,9 @@ COMMIT="$(git -C "${WORK}/UxPlay" rev-parse HEAD)"
 mkdir -p "${WORK}/UxPlay/build"
 cd "${WORK}/UxPlay/build"
 # Default Windows build uses UxPlay's internal mDNS, so Apple Bonjour is not required.
-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release ..
+# NO_MARCH_NATIVE: UxPlay otherwise compiles for the build machine's CPU (-march=native),
+# which crashes with an illegal instruction on PCs with older or different CPUs.
+cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DNO_MARCH_NATIVE=ON ..
 ninja
 
 rm -rf "${OUT}"
@@ -42,7 +44,7 @@ PLUGINS=(
   coreelements
   app audioconvert audioresample videoconvertscale videoconvert videoscale volume
   typefindfunctions playback autodetect pango
-  level videoflip imagefreeze rtp udp
+  level videoflip videofilter imagefreeze rtp udp
   directsound wasapi wasapi2 d3d11 d3d12
   videoparsersbad audioparsers isomp4 jpeg
   adaptivedemux2 mpegtsdemux hls
