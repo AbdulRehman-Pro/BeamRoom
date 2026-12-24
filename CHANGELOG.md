@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- AirPlay crashed right after starting (status kept switching between ready and restarting, and iPhones and Macs could not see the room) because the bundled GStreamer was missing the `level` plugin. Also bundles `videofilter` (videoflip), `imagefreeze`, `pango`, `rtp` and `udp` for rotated video, cover art and RTP output.
+
+- AirPlay crashed with an illegal instruction on many PCs because UxPlay was compiled for the build machine's CPU. It is now built for any x64 CPU.
+
+### Changed
+- AirPlay shows "ready" only after UxPlay has stayed up for 5 seconds. If it fails three times in a row, the status shows the reason (for example a busy port) and BeamRoom waits 5 minutes or until settings are saved before trying again.
+- CI starts the bundled UxPlay and fails the build if it quits during startup.
+
 ## [0.2.0] - 2026-12-24
 
 First stable release.
