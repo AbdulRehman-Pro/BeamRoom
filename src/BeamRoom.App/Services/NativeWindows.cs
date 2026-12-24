@@ -60,6 +60,13 @@ internal static class NativeWindows
     /// Puts a window above all normal windows (including BeamRoom's fullscreen window) and focuses it.
     /// Unlike making it an owned window, this does not link the two programs' input handling.
     /// </summary>
+    /// <summary>Puts a window above all normal windows without giving it the focus.</summary>
+    public static void MakeTopmost(IntPtr hwnd)
+    {
+        const uint swpNoActivate = 0x0010;
+        SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | swpNoActivate);
+    }
+
     public static void BringToFrontTopmost(IntPtr hwnd)
     {
         SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);

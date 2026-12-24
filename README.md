@@ -53,7 +53,7 @@ What the meeting room TV shows at each step. Every screen is laid out at 1920×1
     <td width="50%"><img src="assets/screenshots/pin.png" alt="PIN screen with an eight digit PIN"><br><b>PIN required</b><br>Optional PIN that Miracast presenters type before they appear.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/screenshots/presenting.png" alt="A phone mirrored on the TV with a presenter badge"><br><b>Presenting</b><br>The live picture with a short presenter badge that fades after five seconds.</td>
+    <td width="50%"><img src="assets/screenshots/presenting.png" alt="A phone mirrored on the TV with a control bar to stop sharing"><br><b>Presenting</b><br>The live picture with a control bar (Stop sharing, Settings, fullscreen) that appears when the mouse moves and hides after a few seconds.</td>
     <td width="50%"><img src="assets/screenshots/no-picture.png" alt="Connected but no picture screen with three fixes"><br><b>Connected, no picture</b><br>Clear next steps instead of a blank TV when a device sends no video.</td>
   </tr>
   <tr>
@@ -65,7 +65,7 @@ What the meeting room TV shows at each step. Every screen is laid out at 1920×1
 
 - **Zero install for presenters.** Uses AirPlay and Miracast, built into almost every device.
 - **One presenter at a time, with takeover.** A new presenter replaces the current one, so the TV never stays stuck.
-- **Stop sharing from the room.** `Ctrl + Shift + D` on the TV laptop frees the screen instantly.
+- **On-screen buttons.** Stop sharing, Cancel, Reset room, Settings and fullscreen are one click away on the TV, including a floating Stop sharing bar above AirPlay video. No shortcuts to remember.
 - **Self healing.** The AirPlay receiver is supervised and restarted automatically if it stops.
 - **Optional PIN.** Show a PIN on the TV that Miracast presenters must enter before they appear.
 - **Room branded idle screen.** Large room name, clock, per device instructions and live status on the TV.
@@ -224,7 +224,9 @@ Press `Ctrl + Shift + U` on the TV laptop to check right away. The status bar sh
 | `latest` | Every build merged into `main` (good while testing) |
 | `stable` | Only versioned releases such as `v1.0.0` (recommended once the room is in daily use) |
 
-### Keyboard shortcuts (on the TV laptop)
+### Keyboard shortcuts (optional)
+
+Everything below also has an on-screen button. The shortcuts are there for anyone who prefers a keyboard.
 
 | Shortcut | Action |
 |---|---|

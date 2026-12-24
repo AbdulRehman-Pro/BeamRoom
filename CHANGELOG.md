@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- On-screen buttons instead of shortcut hints: Settings and fullscreen on the idle screen, Cancel while connecting, Cancel request and PIN settings on the PIN screen, Reset room when no picture arrives, and an auto-hiding control bar (Stop sharing, Settings, fullscreen) while presenting. During AirPlay a small floating bar with Stop sharing appears above the video when the mouse moves.
 - **Uninstall BeamRoom** button in Settings. After a confirmation it removes the app, AirPlay support, room settings, logs and the startup entry.
 
 ### Fixed
