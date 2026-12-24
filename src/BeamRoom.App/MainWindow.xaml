@@ -166,10 +166,19 @@
                                 </StackPanel>
                             </Border>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="22" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock Text="F11 fullscreen" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
-                            <TextBlock Text="Ctrl + Shift + D stop sharing" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
-                            <TextBlock Text="Ctrl + , settings" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Style="{StaticResource BeamButtonStyle}" Click="OnToggleFullScreen">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <FontIcon x:Name="IdleFullscreenIcon" Glyph="&#xE73F;" FontSize="20" />
+                                    <TextBlock x:Name="IdleFullscreenText" Text="Exit fullscreen" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource BeamButtonStyle}" Click="OnOpenSettings">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <FontIcon Glyph="&#xE713;" FontSize="20" />
+                                    <TextBlock Text="Settings" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </Grid>
                 </Grid>
@@ -217,8 +226,15 @@
                             </Border>
                         </StackPanel>
                     </StackPanel>
-                    <TextBlock Grid.Row="2" Text="Wrong device? Press Ctrl + Shift + D on this laptop to cancel." FontSize="20"
-                               Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" Height="44" />
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Center" Height="60">
+                        <TextBlock Text="Wrong device?" FontSize="20" Foreground="{StaticResource BeamMutedBrush}" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource BeamDangerButtonStyle}" Click="OnStopSharing" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE711;" FontSize="18" />
+                                <TextBlock Text="Cancel" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
                 <!-- 3. PIN required -->
@@ -271,8 +287,20 @@
                         </StackPanel>
                         <TextBlock Text="The PIN is new for every connection." FontSize="22" Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock Grid.Row="2" Text="Turn the PIN on or off in Settings (Ctrl + ,)" FontSize="20"
-                               Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" Height="44" />
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Height="60">
+                        <Button Style="{StaticResource BeamDangerButtonStyle}" Click="OnStopSharing" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE711;" FontSize="18" />
+                                <TextBlock Text="Cancel request" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource BeamButtonStyle}" Click="OnOpenSettings" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE713;" FontSize="20" />
+                                <TextBlock Text="PIN settings" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
                 <!-- 5. Connected, no picture -->
@@ -323,7 +351,13 @@
                                         <TextBlock Text="3" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BeamAccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <TextBlock Text="Reset the room" Style="{StaticResource BeamFixCardTitleStyle}" />
-                                    <TextBlock Text="Press Ctrl + Shift + D on this laptop to clear the connection." Style="{StaticResource BeamFixCardBodyStyle}" />
+                                    <TextBlock Text="Clear the connection so the next presenter can share." Style="{StaticResource BeamFixCardBodyStyle}" />
+                                    <Button Style="{StaticResource BeamDangerButtonStyle}" Click="OnStopSharing" Margin="0,6,0,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <FontIcon Glyph="&#xE72C;" FontSize="18" />
+                                            <TextBlock Text="Reset room" />
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -332,13 +366,34 @@
                                Foreground="{StaticResource BeamMutedBrush}" HorizontalAlignment="Center" Height="44" />
                 </Grid>
 
-                <!-- 4. Presenting: badge over the live video -->
-                <Border x:Name="PresenterBadge" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="36"
-                        Background="#D10B0E14" BorderBrush="#FF2A3242" BorderThickness="1" CornerRadius="14" Padding="22,14">
+                <!-- 4. Presenting: control bar over the live video. Shows for 5 s when sharing starts,
+                     then whenever the mouse moves or the screen is tapped, and hides after 3 s. -->
+                <Border x:Name="PresenterBadge" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,40"
+                        Background="#E60B0E14" BorderBrush="#FF2A3242" BorderThickness="1" CornerRadius="20" Padding="24,12,12,12">
                     <StackPanel Orientation="Horizontal" Spacing="14">
                         <Ellipse Width="12" Height="12" Fill="#FF3DD68C" VerticalAlignment="Center" />
-                        <TextBlock x:Name="PresenterText" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <TextBlock Text="Ctrl + Shift + D to stop" FontSize="18" Foreground="{StaticResource BeamMutedBrush}" VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,10,0">
+                            <TextBlock x:Name="PresenterText" FontSize="20" FontWeight="SemiBold" />
+                            <TextBlock Text="Miracast" FontSize="15" Foreground="{StaticResource BeamMutedBrush}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource BeamDangerButtonStyle}" Click="OnStopSharing">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE71A;" FontSize="18" />
+                                <TextBlock Text="Stop sharing" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource BeamButtonStyle}" Click="OnOpenSettings">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE713;" FontSize="20" />
+                                <TextBlock Text="Settings" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource BeamButtonStyle}" Click="OnToggleFullScreen">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon x:Name="BarFullscreenIcon" Glyph="&#xE73F;" FontSize="20" />
+                                <TextBlock x:Name="BarFullscreenText" Text="Exit fullscreen" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Border>
 

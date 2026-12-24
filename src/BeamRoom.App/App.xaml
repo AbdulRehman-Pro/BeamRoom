@@ -75,6 +75,24 @@
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
+            <!-- TV buttons: large targets, readable from across the room -->
+            <Style x:Key="BeamButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Height" Value="52" />
+                <Setter Property="Padding" Value="22,0" />
+                <Setter Property="FontSize" Value="19" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="Background" Value="{StaticResource BeamCardBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource BeamInputBorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Foreground" Value="{StaticResource BeamTextBrush}" />
+            </Style>
+            <Style x:Key="BeamDangerButtonStyle" TargetType="Button" BasedOn="{StaticResource BeamButtonStyle}">
+                <Setter Property="Background" Value="#FF3A1518" />
+                <Setter Property="BorderBrush" Value="#FF6B2A2E" />
+                <Setter Property="Foreground" Value="#FFFFB4B4" />
+            </Style>
+
             <Style x:Key="BeamFixCardTitleStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="24" />
                 <Setter Property="FontWeight" Value="SemiBold" />

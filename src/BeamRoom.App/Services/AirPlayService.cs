@@ -23,6 +23,7 @@ public sealed class AirPlayService : IDisposable
     private readonly AppSettings _settings;
     private readonly CancellationTokenSource _cts = new();
     private readonly ConcurrentQueue<string> _recentOutput = new();
+    private readonly ProcessJob _job = new();
     private Process? _process;
     private int _supervising;
     private volatile bool _restartRequested;
@@ -31,6 +32,22 @@ public sealed class AirPlayService : IDisposable
     public AirPlayService(AppSettings settings) => _settings = settings;
 
     public event Action<ServiceStatus>? StatusChanged;
+
+    /// <summary>An Apple device started mirroring (UxPlay opened its video window). Argument: device name.</summary>
+    public event Action<string>? SessionStarted;
+
+    /// <summary>The AirPlay video window closed.</summary>
+    public event Action? SessionEnded;
+
+    private static readonly TimeSpan WindowPollInterval = TimeSpan.FromMilliseconds(750);
+    private static readonly System.Text.RegularExpressions.Regex ConnectionRequest =
+        new(@"connection request from (?<name>.+?) \((?<model>[^)]*)\)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private volatile string _clientName = "An Apple device";
+    private volatile bool _sessionActive;
+
+    /// <summary>True while an Apple device is mirroring.</summary>
+    public bool IsSessionActive => _sessionActive;
 
     public Task StartAsync()
     {
@@ -125,6 +142,8 @@ public sealed class AirPlayService : IDisposable
 
                     // Only call AirPlay ready once UxPlay survives its startup checks.
                     var exited = process.WaitForExitAsync(ct);
+                    using var watch = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    var watcher = WatchSessionWindowAsync(process.Id, watch.Token);
                     if (await Task.WhenAny(exited, Task.Delay(StartupGrace, ct)) != exited)
                     {
                         Report("AirPlay ready", StatusLevel.Ok);
@@ -133,6 +152,9 @@ public sealed class AirPlayService : IDisposable
 
                     await exited;
                     exitCode = process.ExitCode;
+                    watch.Cancel();
+                    await watcher;
+                    EndSession();
                 }
                 catch (OperationCanceledException)
                 {
@@ -192,6 +214,60 @@ public sealed class AirPlayService : IDisposable
         {
             Volatile.Write(ref _supervising, 0);
         }
+    }
+
+    /// <summary>
+    /// UxPlay draws AirPlay video in its own window and closes it when mirroring stops.
+    /// Watching for that window tells BeamRoom when an AirPlay session starts and ends.
+    /// </summary>
+    private async Task WatchSessionWindowAsync(int processId, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var window = NativeWindows.FindVisibleWindow(processId);
+                var hasWindow = window != IntPtr.Zero;
+                if (hasWindow && !_sessionActive)
+                {
+                    _sessionActive = true;
+                    // Keep the AirPlay picture above BeamRoom's fullscreen window for the whole session.
+                    NativeWindows.BringToFrontTopmost(window);
+                    var name = _clientName;
+                    Log.Info($"AirPlay session started: {name}");
+                    Report($"{name} is sharing", StatusLevel.Busy);
+                    SessionStarted?.Invoke(name);
+                }
+                else if (!hasWindow && _sessionActive)
+                {
+                    EndSession();
+                    Report("AirPlay ready", StatusLevel.Ok);
+                }
+
+                await Task.Delay(WindowPollInterval, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // UxPlay exited or BeamRoom is closing.
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"AirPlay window watch stopped: {ex.Message}");
+        }
+    }
+
+    private void EndSession()
+    {
+        if (!_sessionActive)
+        {
+            return;
+        }
+
+        _sessionActive = false;
+        _clientName = "An Apple device";
+        Log.Info("AirPlay session ended");
+        SessionEnded?.Invoke();
     }
 
     /// <summary>Waits before trying again. Saving settings (Reconfigure) ends the wait early.</summary>
@@ -270,7 +346,8 @@ public sealed class AirPlayService : IDisposable
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = Path.GetDirectoryName(path) ?? AppContext.BaseDirectory,
+            // Run outside the install folder so a stuck process can never block updates or uninstall.
+            WorkingDirectory = WorkingFolder,
         };
 
         ConfigureBundledGStreamer(info, path);
@@ -296,6 +373,12 @@ public sealed class AirPlayService : IDisposable
             {
                 Remember(e.Data);
                 Log.Info($"[uxplay] {e.Data}");
+
+                var request = ConnectionRequest.Match(e.Data);
+                if (request.Success)
+                {
+                    _clientName = request.Groups["name"].Value.Trim();
+                }
             }
         };
         process.ErrorDataReceived += (_, e) =>
@@ -308,6 +391,7 @@ public sealed class AirPlayService : IDisposable
         };
 
         process.Start();
+        _job.Add(process);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
@@ -345,6 +429,16 @@ public sealed class AirPlayService : IDisposable
         Log.Info($"Using bundled GStreamer plugins from {plugins}");
     }
 
+    private static string WorkingFolder
+    {
+        get
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BeamRoom", "airplay");
+            Directory.CreateDirectory(folder);
+            return folder;
+        }
+    }
+
     private void Report(string text, StatusLevel level) => StatusChanged?.Invoke(new ServiceStatus(text, level));
 
     public void Dispose()
@@ -352,5 +446,6 @@ public sealed class AirPlayService : IDisposable
         _cts.Cancel();
         Restart();
         _cts.Dispose();
+        _job.Dispose();
     }
 }

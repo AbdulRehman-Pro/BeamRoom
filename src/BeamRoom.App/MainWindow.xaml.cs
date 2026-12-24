@@ -23,6 +23,7 @@ public sealed partial class MainWindow : Window
 
     private static readonly TimeSpan NoVideoTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan BadgeDuration = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ControlsAfterMove = TimeSpan.FromSeconds(3);
     private const VirtualKey CommaKey = (VirtualKey)188;
 
     private readonly AppSettings _settings;
@@ -41,6 +42,9 @@ public sealed partial class MainWindow : Window
     private int _streamId;
     private string _presenter = string.Empty;
     private bool _isShutDown;
+    private GlobalHotkey? _stopSharingHotkey;
+    private AirPlayControls? _airPlayControls;
+    private int _controlsToken;
 
     public MainWindow()
     {
@@ -78,8 +82,24 @@ public sealed partial class MainWindow : Window
 
         _airPlay = new AirPlayService(_settings);
         _airPlay.StatusChanged += s => OnUi(() => { _airPlayStatus = s; RefreshStatus(); });
+        // The AirPlay picture is kept on top by AirPlayService; BeamRoom stays open underneath.
+        _airPlay.SessionStarted += name => OnUi(() =>
+        {
+            if (SettingsOverlay.IsOpen)
+            {
+                CloseSettings();
+            }
 
-        _updates = new UpdateService(_settings.Updates, () => _isPresenting);
+            AirPlayControlsWindow.Begin(name);
+        });
+        _airPlay.SessionEnded += () => OnUi(() =>
+        {
+            _airPlayControls?.End();
+            Activate();
+            FocusSink.Focus(FocusState.Programmatic);
+        });
+
+        _updates = new UpdateService(_settings.Updates, () => _isPresenting || _airPlay.IsSessionActive);
         _updates.StatusChanged += s => OnUi(() => { _updateStatus = s; RefreshStatus(); });
         _updates.InstallAnnounced += version => OnUi(() =>
         {
@@ -105,6 +125,15 @@ public sealed partial class MainWindow : Window
         };
 
         RegisterShortcuts();
+        RootGrid.PointerMoved += OnPointerActivity;
+        RootGrid.PointerPressed += OnPointerActivity;
+        AppWindow.Changed += (_, e) =>
+        {
+            if (e.DidPresenterChange)
+            {
+                UpdateFullScreenButtons();
+            }
+        };
         RefreshStatus();
         ShowScreen(Screen.Idle);
 
@@ -118,6 +147,8 @@ public sealed partial class MainWindow : Window
         {
             AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         }
+
+        UpdateFullScreenButtons();
 
         if (_settings.KeepDisplayAwake)
         {
@@ -159,6 +190,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowConnecting(string device)
     {
+        EndAirPlayFor(device);
         _presenter = device;
         ConnectingTitle.Text = $"Connecting to {device}";
         SetSteps(StepState.Done, StepState.Active, StepState.Pending);
@@ -167,6 +199,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowPin(string pin, string device)
     {
+        EndAirPlayFor(device); // the presenter must be able to read the PIN
         _presenter = device;
         PinDeviceText.Text = $"{device} wants to share";
 
@@ -180,6 +213,7 @@ public sealed partial class MainWindow : Window
 
     private void StartStream(MediaSource source, string device)
     {
+        EndAirPlayFor(device);
         var id = ++_streamId;
         _isPresenting = true;
         _presenter = device;
@@ -209,19 +243,56 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var id = _streamId;
         ShowScreen(Screen.Presenting);
         PresenterText.Text = $"{_presenter} is sharing";
-        PresenterBadge.Visibility = Visibility.Visible;
+        RevealControls(BadgeDuration);
+    }
 
-        // Hide the badge after a few seconds so it does not cover slides.
-        RunOnce(BadgeDuration, () =>
+    /// <summary>Shows the control bar over the live picture, then hides it so it never covers slides.</summary>
+    private void RevealControls(TimeSpan duration)
+    {
+        if (!_isPresenting || PresenterText.Text.Length == 0 || ConnectingPanel.Visibility == Visibility.Visible
+            || NoVideoPanel.Visibility == Visibility.Visible)
         {
-            if (id == _streamId)
+            return;
+        }
+
+        PresenterBadge.Visibility = Visibility.Visible;
+        var token = ++_controlsToken;
+        RunOnce(duration, () =>
+        {
+            if (token == _controlsToken)
             {
                 PresenterBadge.Visibility = Visibility.Collapsed;
             }
         });
+    }
+
+    private void OnPointerActivity(object sender, PointerRoutedEventArgs e) => RevealControls(ControlsAfterMove);
+
+    /// <summary>The floating Stop sharing bar shown above AirPlay video, created on first use.</summary>
+    private AirPlayControls AirPlayControlsWindow
+    {
+        get
+        {
+            if (_airPlayControls is null)
+            {
+                _airPlayControls = new AirPlayControls(AppWindow.Id);
+                _airPlayControls.StopRequested += StopSharing;
+            }
+
+            return _airPlayControls;
+        }
+    }
+
+    /// <summary>One presenter at a time: a Miracast presenter replaces an AirPlay one.</summary>
+    private void EndAirPlayFor(string device)
+    {
+        if (_airPlay.IsSessionActive)
+        {
+            Log.Info($"{device} takes over from AirPlay");
+            _airPlay.Restart();
+        }
     }
 
     private void ShowNoVideo(string title)
@@ -392,7 +463,12 @@ public sealed partial class MainWindow : Window
                 AppWindow.SetPresenter(AppWindowPresenterKind.Default);
             }
         });
-        AddShortcut(VirtualKey.D, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, StopSharing);
+        // Ctrl + Shift + D is a system wide hotkey so it also works while AirPlay video is in front.
+        _stopSharingHotkey = GlobalHotkey.Register(this, GlobalHotkey.Control | GlobalHotkey.Shift, 'D', () => OnUi(StopSharing));
+        if (_stopSharingHotkey is null)
+        {
+            AddShortcut(VirtualKey.D, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, StopSharing);
+        }
         AddShortcut(VirtualKey.U, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _ = _updates.CheckNowAsync());
         AddShortcut(CommaKey, VirtualKeyModifiers.Control, () =>
         {
@@ -422,7 +498,26 @@ public sealed partial class MainWindow : Window
     {
         var isFullScreen = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
         AppWindow.SetPresenter(isFullScreen ? AppWindowPresenterKind.Default : AppWindowPresenterKind.FullScreen);
+        UpdateFullScreenButtons();
     }
+
+    private void UpdateFullScreenButtons()
+    {
+        var isFullScreen = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+        var glyph = isFullScreen ? "\uE73F" : "\uE740";
+        var label = isFullScreen ? "Exit fullscreen" : "Fullscreen";
+        IdleFullscreenIcon.Glyph = glyph;
+        IdleFullscreenText.Text = label;
+        BarFullscreenIcon.Glyph = glyph;
+        BarFullscreenText.Text = label;
+    }
+
+    // Button handlers: everything a shortcut does is also one click away.
+    private void OnToggleFullScreen(object sender, RoutedEventArgs e) => ToggleFullScreen();
+
+    private void OnOpenSettings(object sender, RoutedEventArgs e) => OpenSettings();
+
+    private void OnStopSharing(object sender, RoutedEventArgs e) => StopSharing();
 
     /// <summary>Frees the TV: ends any Miracast presenter and drops any AirPlay session.</summary>
     private void StopSharing()
@@ -465,6 +560,8 @@ public sealed partial class MainWindow : Window
 
         _isShutDown = true;
         Log.Info("BeamRoom shutting down");
+        _stopSharingHotkey?.Dispose();
+        _airPlayControls?.Dispose();
         _clock.Stop();
         _updates.Dispose();
         _miracast.Dispose();
