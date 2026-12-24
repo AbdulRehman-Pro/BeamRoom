@@ -13,6 +13,10 @@ iPhone, iPad, Mac, Windows and Android, using the casting features those devices
 ![WinUI](https://img.shields.io/badge/UI-WinUI%203-5C2D91)
 ![Status](https://img.shields.io/badge/status-early%20preview-orange)
 
+<br>
+
+<img src="assets/screenshots/idle.png" alt="BeamRoom idle screen on the meeting room TV, showing the room name and how to share from iPhone, Windows and Android" width="900">
+
 </div>
 
 ---
@@ -38,6 +42,24 @@ and runs BeamRoom fullscreen. People share with the button they already know:
 
 > Google Pixel and stock Android phones only support Google Cast, which a Windows PC cannot receive.
 > Those devices are not supported yet. See the [roadmap](#roadmap).
+
+## Screenshots
+
+What the meeting room TV shows at each step. Every screen is laid out at 1920×1080 and scales to any display.
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/connecting.png" alt="Connecting screen with progress steps"><br><b>Connecting</b><br>Progress from device found to the first picture, so the TV is never just black.</td>
+    <td width="50%"><img src="assets/screenshots/pin.png" alt="PIN screen with an eight digit PIN"><br><b>PIN required</b><br>Optional PIN that Miracast presenters type before they appear.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/presenting.png" alt="A phone mirrored on the TV with a presenter badge"><br><b>Presenting</b><br>The live picture with a short presenter badge that fades after five seconds.</td>
+    <td width="50%"><img src="assets/screenshots/no-picture.png" alt="Connected but no picture screen with three fixes"><br><b>Connected, no picture</b><br>Clear next steps instead of a blank TV when a device sends no video.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="assets/screenshots/settings.png" alt="Settings screen with room, startup, sharing and update options"><br><b>Settings</b> (<code>Ctrl + ,</code>)<br>Room name, PIN, startup, AirPlay and update channel. Changes apply right away.</td>
+  </tr>
+</table>
 
 ## Features
 
@@ -241,6 +263,8 @@ iscc /DAppVersion=0.1.0 /DArch=x64 installer\BeamRoom.iss
 ```text
 BeamRoom/
 ├── .github/workflows/build.yml   CI build, installer and releases
+├── assets/screenshots/           README screenshots
+├── build/uxplay/                 UxPlay build and packaging script
 ├── installer/BeamRoom.iss        Windows installer (Inno Setup)
 ├── BeamRoom.sln
 └── src/BeamRoom.App/
