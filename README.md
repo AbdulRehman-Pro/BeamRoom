@@ -132,8 +132,8 @@ Download the installer from the [Releases](https://github.com/AbdulRehman-Pro/Be
 
 | Release | When to use it |
 |---|---|
-| [**Latest build**](https://github.com/AbdulRehman-Pro/BeamRoom/releases/tag/latest) | Rebuilt on every change to `main`, for testing |
-| Versioned releases (`v0.2.0`, ...) | Stable versions for the meeting room |
+| Versioned releases (`v0.2.0`, ...), marked **Latest** | Stable versions for the meeting room |
+| [**Latest build**](https://github.com/AbdulRehman-Pro/BeamRoom/releases/tag/latest) pre-release | Rebuilt after every merge into `main`, for testing |
 
 1. Download `BeamRoom-Setup-<version>-x64.exe` (use `arm64` only on ARM laptops).
 2. Run it. The installer is not code signed yet, so Windows SmartScreen may say *Windows protected your PC*. Choose **More info**, then **Run anyway**.
@@ -219,7 +219,7 @@ Press `Ctrl + Shift + U` on the TV laptop to check right away. The status bar sh
 
 | Channel | Installs |
 |---|---|
-| `latest` | Every new build of `main` (good while testing) |
+| `latest` | Every build merged into `main` (good while testing) |
 | `stable` | Only versioned releases such as `v1.0.0` (recommended once the room is in daily use) |
 
 ### Keyboard shortcuts (on the TV laptop)
@@ -250,19 +250,33 @@ Requirements: Windows 10/11, the [.NET 10 SDK](https://dotnet.microsoft.com/down
 dotnet publish src/BeamRoom.App/BeamRoom.App.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained true -o publish
 ```
 
-Every push to `main` builds x64 and ARM64 installers and portable zips in GitHub Actions and publishes them to the **Latest build** pre-release. Pushing a tag such as `v0.2.0` creates a versioned release.
-
 To build the installer locally, install [Inno Setup](https://jrsoftware.org/isinfo.php), publish as above to `publish/BeamRoom-win-x64`, then run:
 
 ```bash
 iscc /DAppVersion=0.1.0 /DArch=x64 installer\BeamRoom.iss
 ```
 
+## Development workflow
+
+| Step | What happens in GitHub Actions |
+|---|---|
+| Work on the `dev` branch (or a feature branch) | Every push is built and checked. Test builds are kept as workflow artifacts. |
+| Open a pull request from `dev` to `main` | The same build must pass before the pull request can be merged. |
+| Merge into `main` | Installers are published to the **Latest build** pre-release (the `latest` update channel). |
+| Actions > Build > **Run workflow** on `main`, tick **release** | A stable release `vX.Y.Z` is published with generated notes (the `stable` update channel). |
+
+Version numbers come from the [`VERSION`](VERSION) file. A release uses it as is (for example `0.2.0`), and
+test builds add the run number (`0.2.0.42`), so test builds always count as newer than the last release.
+After a release, bump `VERSION` to the next version on `dev`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Documentation only changes do not trigger a build.
+
 ## Project structure
 
 ```text
 BeamRoom/
-├── .github/workflows/build.yml   CI build, installer and releases
+├── .github/workflows/build.yml   CI checks, installers, Latest build and releases
+├── VERSION                       Next release version
+├── CHANGELOG.md
 ├── assets/screenshots/           README screenshots
 ├── build/uxplay/                 UxPlay build and packaging script
 ├── installer/BeamRoom.iss        Windows installer (Inno Setup)
