@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace BeamRoom.Services;
@@ -5,18 +6,27 @@ namespace BeamRoom.Services;
 /// <summary>
 /// Supervises the open source UxPlay AirPlay receiver so iPhones, iPads and Macs can mirror
 /// with Screen Mirroring. UxPlay runs as a separate process and draws its own video window.
-/// If it exits or hangs, BeamRoom restarts it with a growing delay.
+/// AirPlay counts as ready only once UxPlay has stayed up for a few seconds. If it keeps
+/// crashing at startup, BeamRoom reports the reason and pauses instead of restarting forever.
 /// </summary>
 public sealed class AirPlayService : IDisposable
 {
     private static readonly TimeSpan MinRestartDelay = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan MaxRestartDelay = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan HealthyRunTime = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan StartupGrace = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan QuickFailure = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan FailurePause = TimeSpan.FromMinutes(5);
+    private const int MaxQuickFailures = 3;
+    private const int OutputLinesKept = 40;
 
     private readonly AppSettings _settings;
     private readonly CancellationTokenSource _cts = new();
+    private readonly ConcurrentQueue<string> _recentOutput = new();
     private Process? _process;
     private int _supervising;
+    private volatile bool _restartRequested;
+    private CancellationTokenSource? _pauseCts;
 
     public AirPlayService(AppSettings settings) => _settings = settings;
 
@@ -50,7 +60,16 @@ public sealed class AirPlayService : IDisposable
     {
         if (Volatile.Read(ref _supervising) == 1)
         {
-            Restart();
+            // Wake a supervisor that paused after repeated failures, otherwise restart UxPlay.
+            var pause = _pauseCts;
+            if (pause is not null)
+            {
+                pause.Cancel();
+            }
+            else
+            {
+                Restart();
+            }
         }
         else
         {
@@ -67,6 +86,7 @@ public sealed class AirPlayService : IDisposable
             if (process is { HasExited: false })
             {
                 Log.Info("Restarting UxPlay");
+                _restartRequested = true;
                 process.Kill(entireProcessTree: true);
             }
         }
@@ -79,6 +99,7 @@ public sealed class AirPlayService : IDisposable
     private async Task SuperviseAsync(CancellationToken ct)
     {
         var delay = MinRestartDelay;
+        var quickFailures = 0;
 
         try
         {
@@ -93,14 +114,25 @@ public sealed class AirPlayService : IDisposable
                 }
 
                 var startedAt = DateTime.UtcNow;
+                int? exitCode = null;
+                _recentOutput.Clear();
+
                 try
                 {
                     using var process = StartUxPlay(path);
                     _process = process;
-                    Report("AirPlay ready", StatusLevel.Ok);
+                    Report("AirPlay starting", StatusLevel.Busy);
 
-                    await process.WaitForExitAsync(ct);
-                    Log.Warn($"UxPlay exited with code {process.ExitCode}");
+                    // Only call AirPlay ready once UxPlay survives its startup checks.
+                    var exited = process.WaitForExitAsync(ct);
+                    if (await Task.WhenAny(exited, Task.Delay(StartupGrace, ct)) != exited)
+                    {
+                        Report("AirPlay ready", StatusLevel.Ok);
+                        quickFailures = 0;
+                    }
+
+                    await exited;
+                    exitCode = process.ExitCode;
                 }
                 catch (OperationCanceledException)
                 {
@@ -115,8 +147,36 @@ public sealed class AirPlayService : IDisposable
                     _process = null;
                 }
 
+                var ranFor = DateTime.UtcNow - startedAt;
+
+                if (_restartRequested)
+                {
+                    // Stop sharing or a settings change: restart right away, not a failure.
+                    _restartRequested = false;
+                    delay = MinRestartDelay;
+                    quickFailures = 0;
+                    Report("AirPlay restarting", StatusLevel.Busy);
+                    await Task.Delay(MinRestartDelay, ct);
+                    continue;
+                }
+
+                var reason = DescribeFailure(exitCode);
+                Log.Error($"UxPlay stopped after {ranFor.TotalSeconds:0} s ({reason}). Last output:{Environment.NewLine}" +
+                          string.Join(Environment.NewLine, _recentOutput));
+
+                quickFailures = ranFor < QuickFailure ? quickFailures + 1 : 0;
+                if (quickFailures >= MaxQuickFailures)
+                {
+                    Report($"AirPlay failed: {reason}", StatusLevel.Error);
+                    Log.Warn($"UxPlay failed {quickFailures} times in a row, pausing for {FailurePause.TotalMinutes:0} minutes");
+                    quickFailures = 0;
+                    delay = MinRestartDelay;
+                    await PauseAsync(FailurePause, ct);
+                    continue;
+                }
+
                 // Reset the back off after a healthy run, grow it when UxPlay keeps crashing.
-                delay = DateTime.UtcNow - startedAt > HealthyRunTime
+                delay = ranFor > HealthyRunTime
                     ? MinRestartDelay
                     : TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, MaxRestartDelay.TotalSeconds));
 
@@ -131,6 +191,67 @@ public sealed class AirPlayService : IDisposable
         finally
         {
             Volatile.Write(ref _supervising, 0);
+        }
+    }
+
+    /// <summary>Waits before trying again. Saving settings (Reconfigure) ends the wait early.</summary>
+    private async Task PauseAsync(TimeSpan duration, CancellationToken ct)
+    {
+        using var pause = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _pauseCts = pause;
+        try
+        {
+            await Task.Delay(duration, pause.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            Log.Info("AirPlay retry requested");
+        }
+        finally
+        {
+            _pauseCts = null;
+        }
+    }
+
+    /// <summary>Turns UxPlay's last output into a short reason for the status chip.</summary>
+    private string DescribeFailure(int? exitCode)
+    {
+        var output = string.Join("\n", _recentOutput);
+        bool Has(string text) => output.Contains(text, StringComparison.OrdinalIgnoreCase);
+
+        if (Has("no element") || (Has("plugin") && Has("not found")))
+        {
+            return "missing video or audio component";
+        }
+
+        if (Has("5353") || Has("mDNSResponder"))
+        {
+            return "discovery port 5353 is busy";
+        }
+
+        if (Has("address already in use") || Has("10048") || Has("bind"))
+        {
+            return "AirPlay port is busy, close other AirPlay apps";
+        }
+
+        if (Has("unknown option"))
+        {
+            return "invalid UxPlay options";
+        }
+
+        if (Has("video renderer") || Has("videosink"))
+        {
+            return "video output failed";
+        }
+
+        return exitCode is { } code ? $"exit code {code}" : "could not start";
+    }
+
+    private void Remember(string line)
+    {
+        _recentOutput.Enqueue(line);
+        while (_recentOutput.Count > OutputLinesKept && _recentOutput.TryDequeue(out _))
+        {
         }
     }
 
@@ -162,8 +283,22 @@ public sealed class AirPlayService : IDisposable
         }
 
         var process = new Process { StartInfo = info, EnableRaisingEvents = true };
-        process.OutputDataReceived += (_, e) => { if (e.Data is not null) Log.Info($"[uxplay] {e.Data}"); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) Log.Warn($"[uxplay] {e.Data}"); };
+        process.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is not null)
+            {
+                Remember(e.Data);
+                Log.Info($"[uxplay] {e.Data}");
+            }
+        };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is not null)
+            {
+                Remember(e.Data);
+                Log.Warn($"[uxplay] {e.Data}");
+            }
+        };
 
         process.Start();
         process.BeginOutputReadLine();

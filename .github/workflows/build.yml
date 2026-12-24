@@ -164,7 +164,6 @@ jobs:
       # Starts the bundled UxPlay the way BeamRoom does and fails if it quits within 15 seconds.
       - name: Smoke test UxPlay (AirPlay)
         if: matrix.arch == 'x64'
-        continue-on-error: true
         shell: pwsh
         run: |
           $root = (Resolve-Path publish/BeamRoom-win-x64/uxplay).Path
@@ -183,6 +182,7 @@ jobs:
             if ($alive) { Stop-Process -Id $p.Id -Force } else { Write-Host "Exited with code $($p.ExitCode)" }
             Get-Content out.txt, err.txt -ErrorAction SilentlyContinue | Select-Object -Last 40
             Write-Host "=== still running after 15 s: $alive"
+            if (-not $alive) { throw "UxPlay quit during startup with: uxplay $($uxArgs -join ' ')" }
           }
 
       # Portable build: the app folder itself. GitHub zips artifacts on download,

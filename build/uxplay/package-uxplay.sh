@@ -33,10 +33,16 @@ mkdir -p "${OUT}/bin" "${OUT}/lib/gstreamer-1.0" "${OUT}/libexec/gstreamer-1.0"
 cp uxplay.exe "${OUT}/bin/"
 
 # GStreamer plugins UxPlay uses for mirroring, audio, HLS video and cover art.
+# Keep in sync with the elements UxPlay puts in its pipelines (renderers/*.c):
+#   audio: appsrc queue avdec_aac avdec_alac audioconvert audioresample volume level (+ rtpL16pay for -rtp)
+#   video: appsrc queue h264parse h265parse decodebin videoconvert videoscale videoflip + sink
+#   cover art: jpegdec imagefreeze textoverlay; HLS video: playbin with demuxers
+# The CI smoke test starts UxPlay and fails the build if an element is missing.
 PLUGINS=(
   coreelements
   app audioconvert audioresample videoconvertscale videoconvert videoscale volume
-  typefindfunctions playback autodetect
+  typefindfunctions playback autodetect pango
+  level videoflip imagefreeze rtp udp
   directsound wasapi wasapi2 d3d11 d3d12
   videoparsersbad audioparsers isomp4 jpeg
   adaptivedemux2 mpegtsdemux hls
