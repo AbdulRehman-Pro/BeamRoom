@@ -71,6 +71,7 @@ What the meeting room TV shows at each step. Every screen is laid out at 1920×1
 - **Room branded idle screen.** Large room name, clock, per device instructions and live status on the TV.
 - **Clear connection states.** Connecting progress, PIN prompt, presenter badge, and a helpful screen when a device connects but sends no picture.
 - **In-app settings.** Press `Ctrl + ,` to change the room name, PIN, startup and update options. Changes apply right away.
+- **Clean uninstall.** Settings includes an uninstall button that removes the app, AirPlay support, settings and logs.
 - **Always on.** Keeps the TV laptop and display awake while running.
 - **Automatic updates.** Checks GitHub for new versions, verifies the download, and installs it silently when nobody is presenting.
 - **Connection logs.** Every connect, disconnect and failure is written to a daily log for troubleshooting.

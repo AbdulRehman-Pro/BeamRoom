@@ -95,6 +95,14 @@ public sealed partial class MainWindow : Window
         SettingsOverlay.SaveRequested += OnSettingsSaved;
         SettingsOverlay.CloseRequested += CloseSettings;
         SettingsOverlay.CheckForUpdatesRequested += () => _ = _updates.CheckNowAsync();
+        SettingsOverlay.UninstallRequested += () =>
+        {
+            Shutdown();
+            if (Uninstaller.Start())
+            {
+                Application.Current.Exit();
+            }
+        };
 
         RegisterShortcuts();
         RefreshStatus();
