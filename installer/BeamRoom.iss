@@ -94,6 +94,7 @@ var
 begin
   // Close BeamRoom and its UxPlay so their files can be replaced or removed.
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM BeamRoom.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM BeamRoomAirPlay.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM uxplay.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(500);
 end;

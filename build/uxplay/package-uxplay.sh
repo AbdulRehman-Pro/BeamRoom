@@ -5,7 +5,7 @@
 # Usage: package-uxplay.sh <uxplay-git-ref> <output-dir>
 #
 # Output layout (GStreamer finds plugins relative to its own DLL):
-#   bin/uxplay.exe and every DLL it needs
+#   bin/BeamRoomAirPlay.exe (UxPlay, renamed, with BeamRoom version info) and every DLL it needs
 #   lib/gstreamer-1.0/      selected GStreamer plugins
 #   libexec/gstreamer-1.0/  gst-plugin-scanner.exe
 #   LICENSE-UxPlay.txt, THIRD-PARTY-NOTICES.txt, SOURCE.txt
@@ -22,17 +22,49 @@ git clone --quiet https://github.com/FDH2/UxPlay "${WORK}/UxPlay"
 git -C "${WORK}/UxPlay" checkout --quiet "${REF}"
 COMMIT="$(git -C "${WORK}/UxPlay" rev-parse HEAD)"
 
+# Windows version info so Task Manager and the firewall show "BeamRoom AirPlay".
+cat > "${WORK}/beamroom-airplay.rc" <<'RC'
+1 VERSIONINFO
+FILEVERSION 1,74,0,0
+PRODUCTVERSION 1,74,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "BeamRoom"
+      VALUE "FileDescription", "BeamRoom AirPlay"
+      VALUE "ProductName", "BeamRoom AirPlay (UxPlay 1.74)"
+      VALUE "InternalName", "UxPlay"
+      VALUE "OriginalFilename", "BeamRoomAirPlay.exe"
+      VALUE "LegalCopyright", "UxPlay contributors. GNU GPL v3.0."
+      VALUE "FileVersion", "1.74"
+      VALUE "ProductVersion", "1.74"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+RC
+windres "${WORK}/beamroom-airplay.rc" -O coff -o "${WORK}/beamroom-airplay.res.o"
+RES_OBJ="$(cygpath -m "${WORK}/beamroom-airplay.res.o")"
+
 mkdir -p "${WORK}/UxPlay/build"
 cd "${WORK}/UxPlay/build"
 # Default Windows build uses UxPlay's internal mDNS, so Apple Bonjour is not required.
 # NO_MARCH_NATIVE: UxPlay otherwise compiles for the build machine's CPU (-march=native),
 # which crashes with an illegal instruction on PCs with older or different CPUs.
-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DNO_MARCH_NATIVE=ON ..
+# The linker flag adds the version info object to the executable.
+cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DNO_MARCH_NATIVE=ON -DCMAKE_EXE_LINKER_FLAGS="${RES_OBJ}" ..
 ninja
 
 rm -rf "${OUT}"
 mkdir -p "${OUT}/bin" "${OUT}/lib/gstreamer-1.0" "${OUT}/libexec/gstreamer-1.0"
-cp uxplay.exe "${OUT}/bin/"
+cp uxplay.exe "${OUT}/bin/BeamRoomAirPlay.exe"
 
 # GStreamer plugins UxPlay uses for mirroring, audio, HLS video and cover art.
 # Keep in sync with the elements UxPlay puts in its pipelines (renderers/*.c):
@@ -73,7 +105,10 @@ done
 # Licenses and source information (UxPlay is GPL 3.0; GStreamer and FFmpeg come from MSYS2).
 cp "${WORK}/UxPlay/LICENSE" "${OUT}/LICENSE-UxPlay.txt"
 cat > "${OUT}/SOURCE.txt" <<EOF
-UxPlay AirPlay receiver, bundled with BeamRoom as a separate program.
+UxPlay AirPlay receiver, bundled with BeamRoom as a separate program (bin/BeamRoomAirPlay.exe).
+
+Changes from upstream: the executable is renamed to BeamRoomAirPlay.exe and carries a
+Windows version resource; it is built with -DNO_MARCH_NATIVE=ON. The source code is unchanged.
 
 Source:  https://github.com/FDH2/UxPlay
 Commit:  ${COMMIT}
@@ -92,6 +127,6 @@ Each library keeps its own license. BeamRoom runs UxPlay as a separate process.
 EOF
 
 echo "==> Smoke test"
-"${OUT}/bin/uxplay.exe" -h > /dev/null 2>&1 || "${OUT}/bin/uxplay.exe" -v || true
+"${OUT}/bin/BeamRoomAirPlay.exe" -h > /dev/null 2>&1 || "${OUT}/bin/BeamRoomAirPlay.exe" -v || true
 
 echo "==> UxPlay bundle ready: $(du -sh "${OUT}" | cut -f1), $(find "${OUT}" -type f | wc -l) files"

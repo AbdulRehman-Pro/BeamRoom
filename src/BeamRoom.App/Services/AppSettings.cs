@@ -100,7 +100,7 @@ public sealed class UpdateSettings
 public sealed class AirPlaySettings
 {
     /// <summary>UxPlay shipped inside the BeamRoom folder by the installer.</summary>
-    public static string BundledUxPlayPath => Path.Combine(AppContext.BaseDirectory, "uxplay", "bin", "uxplay.exe");
+    public static string BundledUxPlayPath => Path.Combine(AppContext.BaseDirectory, "uxplay", "bin", "BeamRoomAirPlay.exe");
 
     public bool Enabled { get; set; } = true;
 

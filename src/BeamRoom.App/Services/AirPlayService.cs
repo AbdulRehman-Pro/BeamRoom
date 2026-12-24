@@ -23,6 +23,7 @@ public sealed class AirPlayService : IDisposable
     private readonly AppSettings _settings;
     private readonly CancellationTokenSource _cts = new();
     private readonly ConcurrentQueue<string> _recentOutput = new();
+    private readonly ProcessJob _job = new();
     private Process? _process;
     private int _supervising;
     private volatile bool _restartRequested;
@@ -225,10 +226,13 @@ public sealed class AirPlayService : IDisposable
         {
             while (!ct.IsCancellationRequested)
             {
-                var hasWindow = NativeWindows.HasVisibleWindow(processId);
+                var window = NativeWindows.FindVisibleWindow(processId);
+                var hasWindow = window != IntPtr.Zero;
                 if (hasWindow && !_sessionActive)
                 {
                     _sessionActive = true;
+                    // Keep the AirPlay picture above BeamRoom's fullscreen window for the whole session.
+                    NativeWindows.BringToFrontTopmost(window);
                     var name = _clientName;
                     Log.Info($"AirPlay session started: {name}");
                     Report($"{name} is sharing", StatusLevel.Busy);
@@ -342,7 +346,8 @@ public sealed class AirPlayService : IDisposable
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = Path.GetDirectoryName(path) ?? AppContext.BaseDirectory,
+            // Run outside the install folder so a stuck process can never block updates or uninstall.
+            WorkingDirectory = WorkingFolder,
         };
 
         ConfigureBundledGStreamer(info, path);
@@ -386,6 +391,7 @@ public sealed class AirPlayService : IDisposable
         };
 
         process.Start();
+        _job.Add(process);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
 
@@ -423,6 +429,16 @@ public sealed class AirPlayService : IDisposable
         Log.Info($"Using bundled GStreamer plugins from {plugins}");
     }
 
+    private static string WorkingFolder
+    {
+        get
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BeamRoom", "airplay");
+            Directory.CreateDirectory(folder);
+            return folder;
+        }
+    }
+
     private void Report(string text, StatusLevel level) => StatusChanged?.Invoke(new ServiceStatus(text, level));
 
     public void Dispose()
@@ -430,5 +446,6 @@ public sealed class AirPlayService : IDisposable
         _cts.Cancel();
         Restart();
         _cts.Dispose();
+        _job.Dispose();
     }
 }

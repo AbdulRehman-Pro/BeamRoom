@@ -25,17 +25,28 @@ internal static class NativeWindows
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
 
-    /// <summary>True when the process has a visible top level window of a real size (not a hidden helper).</summary>
-    public static bool HasVisibleWindow(int processId)
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
+
+    private static readonly IntPtr HwndTopmost = new(-1);
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpShowWindow = 0x0040;
+
+    /// <summary>The process's visible top level window of a real size (not a hidden helper), or zero.</summary>
+    public static IntPtr FindVisibleWindow(int processId)
     {
-        var found = false;
+        var found = IntPtr.Zero;
         EnumWindows((hwnd, _) =>
         {
             GetWindowThreadProcessId(hwnd, out var pid);
             if (pid == processId && IsWindowVisible(hwnd) && GetWindowRect(hwnd, out var r)
                 && r.Right - r.Left >= 200 && r.Bottom - r.Top >= 150)
             {
-                found = true;
+                found = hwnd;
                 return false; // stop enumerating
             }
 
@@ -43,5 +54,15 @@ internal static class NativeWindows
         }, IntPtr.Zero);
 
         return found;
+    }
+
+    /// <summary>
+    /// Puts a window above all normal windows (including BeamRoom's fullscreen window) and focuses it.
+    /// Unlike making it an owned window, this does not link the two programs' input handling.
+    /// </summary>
+    public static void BringToFrontTopmost(IntPtr hwnd)
+    {
+        SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+        SetForegroundWindow(hwnd);
     }
 }

@@ -41,8 +41,7 @@ public sealed partial class MainWindow : Window
     private int _streamId;
     private string _presenter = string.Empty;
     private bool _isShutDown;
-    private bool _hiddenForAirPlay;
-    private bool _restoreFullScreen;
+    private GlobalHotkey? _stopSharingHotkey;
 
     public MainWindow()
     {
@@ -80,8 +79,19 @@ public sealed partial class MainWindow : Window
 
         _airPlay = new AirPlayService(_settings);
         _airPlay.StatusChanged += s => OnUi(() => { _airPlayStatus = s; RefreshStatus(); });
-        _airPlay.SessionStarted += _ => OnUi(HideForAirPlay);
-        _airPlay.SessionEnded += () => OnUi(ShowAfterAirPlay);
+        // The AirPlay picture is kept on top by AirPlayService; BeamRoom stays open underneath.
+        _airPlay.SessionStarted += _ => OnUi(() =>
+        {
+            if (SettingsOverlay.IsOpen)
+            {
+                CloseSettings();
+            }
+        });
+        _airPlay.SessionEnded += () => OnUi(() =>
+        {
+            Activate();
+            FocusSink.Focus(FocusState.Programmatic);
+        });
 
         _updates = new UpdateService(_settings.Updates, () => _isPresenting || _airPlay.IsSessionActive);
         _updates.StatusChanged += s => OnUi(() => { _updateStatus = s; RefreshStatus(); });
@@ -163,6 +173,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowConnecting(string device)
     {
+        EndAirPlayFor(device);
         _presenter = device;
         ConnectingTitle.Text = $"Connecting to {device}";
         SetSteps(StepState.Done, StepState.Active, StepState.Pending);
@@ -171,7 +182,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowPin(string pin, string device)
     {
-        ShowAfterAirPlay(); // the presenter must be able to read the PIN
+        EndAirPlayFor(device); // the presenter must be able to read the PIN
         _presenter = device;
         PinDeviceText.Text = $"{device} wants to share";
 
@@ -185,14 +196,7 @@ public sealed partial class MainWindow : Window
 
     private void StartStream(MediaSource source, string device)
     {
-        // One presenter at a time: a Miracast presenter replaces an AirPlay one.
-        if (_airPlay.IsSessionActive)
-        {
-            Log.Info($"{device} takes over from AirPlay");
-            _airPlay.Restart();
-        }
-
-        ShowAfterAirPlay();
+        EndAirPlayFor(device);
         var id = ++_streamId;
         _isPresenting = true;
         _presenter = device;
@@ -237,45 +241,14 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    /// <summary>
-    /// UxPlay shows AirPlay video in its own fullscreen window. Hide BeamRoom meanwhile so the
-    /// TV shows only the shared screen instead of two windows competing for the front.
-    /// </summary>
-    private void HideForAirPlay()
+    /// <summary>One presenter at a time: a Miracast presenter replaces an AirPlay one.</summary>
+    private void EndAirPlayFor(string device)
     {
-        if (_hiddenForAirPlay || _isPresenting)
+        if (_airPlay.IsSessionActive)
         {
-            return;
+            Log.Info($"{device} takes over from AirPlay");
+            _airPlay.Restart();
         }
-
-        _hiddenForAirPlay = true;
-        _restoreFullScreen = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
-        if (SettingsOverlay.IsOpen)
-        {
-            CloseSettings();
-        }
-
-        Log.Info("Hiding BeamRoom while AirPlay is shown");
-        AppWindow.Hide();
-    }
-
-    private void ShowAfterAirPlay()
-    {
-        if (!_hiddenForAirPlay)
-        {
-            return;
-        }
-
-        _hiddenForAirPlay = false;
-        Log.Info("AirPlay ended, showing BeamRoom again");
-        AppWindow.Show(true);
-        if (_restoreFullScreen)
-        {
-            AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
-        }
-
-        Activate();
-        FocusSink.Focus(FocusState.Programmatic);
     }
 
     private void ShowNoVideo(string title)
@@ -446,7 +419,12 @@ public sealed partial class MainWindow : Window
                 AppWindow.SetPresenter(AppWindowPresenterKind.Default);
             }
         });
-        AddShortcut(VirtualKey.D, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, StopSharing);
+        // Ctrl + Shift + D is a system wide hotkey so it also works while AirPlay video is in front.
+        _stopSharingHotkey = GlobalHotkey.Register(this, GlobalHotkey.Control | GlobalHotkey.Shift, 'D', () => OnUi(StopSharing));
+        if (_stopSharingHotkey is null)
+        {
+            AddShortcut(VirtualKey.D, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, StopSharing);
+        }
         AddShortcut(VirtualKey.U, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _ = _updates.CheckNowAsync());
         AddShortcut(CommaKey, VirtualKeyModifiers.Control, () =>
         {
@@ -484,7 +462,6 @@ public sealed partial class MainWindow : Window
         Log.Info("Stop sharing requested from the TV laptop");
         _miracast.DisconnectActive();
         _airPlay.Restart();
-        ShowAfterAirPlay();
         ShowIdle();
     }
 
@@ -520,6 +497,7 @@ public sealed partial class MainWindow : Window
 
         _isShutDown = true;
         Log.Info("BeamRoom shutting down");
+        _stopSharingHotkey?.Dispose();
         _clock.Stop();
         _updates.Dispose();
         _miracast.Dispose();

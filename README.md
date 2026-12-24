@@ -150,15 +150,16 @@ AirPlay is built in. The x64 installer includes the open source [UxPlay](https:/
 (option **AirPlay support**, checked by default), and BeamRoom starts it automatically with the room name.
 UxPlay 1.74 has its own device discovery, so Apple's Bonjour service is **not** needed.
 
-The first time an Apple device connects, Windows may ask whether `uxplay.exe` can use the network.
+The AirPlay engine runs as **BeamRoom AirPlay** (`BeamRoomAirPlay.exe`), a separate process that closes together with BeamRoom.
+The first time it starts, Windows may ask whether **BeamRoom AirPlay** can use the network.
 Choose **Allow** for **Private networks**. If iPhones still do not see the room, add the rule from an
 administrator PowerShell:
 
 ```powershell
-New-NetFirewallRule -DisplayName "BeamRoom AirPlay" -Direction Inbound -Program "$env:LOCALAPPDATA\Programs\BeamRoom\uxplay\bin\uxplay.exe" -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName BeamRoom-AirPlay -Direction Inbound -Action Allow -Profile Private -Program $env:LOCALAPPDATA\Programs\BeamRoom\uxplay\bin\BeamRoomAirPlay.exe
 ```
 
-AirPlay video opens fullscreen on the TV. AirPlay is not bundled in ARM64 builds yet.
+AirPlay video opens fullscreen on the TV, on top of BeamRoom, and `Ctrl + Shift + D` still ends it. AirPlay is not bundled in ARM64 builds yet.
 
 ### 4. Name the room
 
@@ -240,7 +241,7 @@ Press `Ctrl + Shift + U` on the TV laptop to check right away. The status bar sh
 | Room does not appear in Win + K | Wireless Display feature installed, network profile is Private, the Connect app is closed |
 | Phones cannot find the room | Phone Wi-Fi is on, and the TV laptop's Wi-Fi adapter is enabled (Miracast for phones uses Wi-Fi Direct) |
 | Connects but stutters | Use Ethernet on the TV laptop, move away from crowded 2.4 GHz Wi-Fi |
-| iPhone does not see the room | AirPlay chip says ready, firewall allows `uxplay.exe` on Private networks, iPhone on the same network, Wi-Fi has no client isolation |
+| iPhone does not see the room | AirPlay chip says ready, firewall allows **BeamRoom AirPlay** on Private networks, iPhone on the same network, Wi-Fi has no client isolation |
 | Anything else | Logs are in `%LOCALAPPDATA%\BeamRoom\logs` |
 
 ## Building from source
