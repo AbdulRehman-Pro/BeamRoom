@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - Updates did not replace the bundled AirPlay files, so AirPlay kept failing after updating. The installer now always installs UxPlay on x64, deletes the previous bundle first, and closes running copies of BeamRoom and UxPlay before installing.
 - BeamRoom did not reopen after an automatic update. It now starts the new version itself once the installer finishes.
+- Two windows showed during AirPlay (the shared screen and BeamRoom's own screen). BeamRoom now hides while an Apple device is mirroring and comes back when mirroring stops. A Miracast presenter takes over from AirPlay, and updates wait until AirPlay sharing ends.
 - Two copies of BeamRoom could run at the same time and fight over the Miracast and AirPlay ports. A second copy now closes right away.
 - AirPlay crashed right after starting (status kept switching between ready and restarting, and iPhones and Macs could not see the room) because the bundled GStreamer was missing the `level` plugin. Also bundles `videofilter` (videoflip), `imagefreeze`, `pango`, `rtp` and `udp` for rotated video, cover art and RTP output.
 

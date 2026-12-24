@@ -41,6 +41,8 @@ public sealed partial class MainWindow : Window
     private int _streamId;
     private string _presenter = string.Empty;
     private bool _isShutDown;
+    private bool _hiddenForAirPlay;
+    private bool _restoreFullScreen;
 
     public MainWindow()
     {
@@ -78,8 +80,10 @@ public sealed partial class MainWindow : Window
 
         _airPlay = new AirPlayService(_settings);
         _airPlay.StatusChanged += s => OnUi(() => { _airPlayStatus = s; RefreshStatus(); });
+        _airPlay.SessionStarted += _ => OnUi(HideForAirPlay);
+        _airPlay.SessionEnded += () => OnUi(ShowAfterAirPlay);
 
-        _updates = new UpdateService(_settings.Updates, () => _isPresenting);
+        _updates = new UpdateService(_settings.Updates, () => _isPresenting || _airPlay.IsSessionActive);
         _updates.StatusChanged += s => OnUi(() => { _updateStatus = s; RefreshStatus(); });
         _updates.InstallAnnounced += version => OnUi(() =>
         {
@@ -167,6 +171,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowPin(string pin, string device)
     {
+        ShowAfterAirPlay(); // the presenter must be able to read the PIN
         _presenter = device;
         PinDeviceText.Text = $"{device} wants to share";
 
@@ -180,6 +185,14 @@ public sealed partial class MainWindow : Window
 
     private void StartStream(MediaSource source, string device)
     {
+        // One presenter at a time: a Miracast presenter replaces an AirPlay one.
+        if (_airPlay.IsSessionActive)
+        {
+            Log.Info($"{device} takes over from AirPlay");
+            _airPlay.Restart();
+        }
+
+        ShowAfterAirPlay();
         var id = ++_streamId;
         _isPresenting = true;
         _presenter = device;
@@ -222,6 +235,47 @@ public sealed partial class MainWindow : Window
                 PresenterBadge.Visibility = Visibility.Collapsed;
             }
         });
+    }
+
+    /// <summary>
+    /// UxPlay shows AirPlay video in its own fullscreen window. Hide BeamRoom meanwhile so the
+    /// TV shows only the shared screen instead of two windows competing for the front.
+    /// </summary>
+    private void HideForAirPlay()
+    {
+        if (_hiddenForAirPlay || _isPresenting)
+        {
+            return;
+        }
+
+        _hiddenForAirPlay = true;
+        _restoreFullScreen = AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+        if (SettingsOverlay.IsOpen)
+        {
+            CloseSettings();
+        }
+
+        Log.Info("Hiding BeamRoom while AirPlay is shown");
+        AppWindow.Hide();
+    }
+
+    private void ShowAfterAirPlay()
+    {
+        if (!_hiddenForAirPlay)
+        {
+            return;
+        }
+
+        _hiddenForAirPlay = false;
+        Log.Info("AirPlay ended, showing BeamRoom again");
+        AppWindow.Show(true);
+        if (_restoreFullScreen)
+        {
+            AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        }
+
+        Activate();
+        FocusSink.Focus(FocusState.Programmatic);
     }
 
     private void ShowNoVideo(string title)
@@ -430,6 +484,7 @@ public sealed partial class MainWindow : Window
         Log.Info("Stop sharing requested from the TV laptop");
         _miracast.DisconnectActive();
         _airPlay.Restart();
+        ShowAfterAirPlay();
         ShowIdle();
     }
 

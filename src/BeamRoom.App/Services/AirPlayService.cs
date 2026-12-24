@@ -32,6 +32,22 @@ public sealed class AirPlayService : IDisposable
 
     public event Action<ServiceStatus>? StatusChanged;
 
+    /// <summary>An Apple device started mirroring (UxPlay opened its video window). Argument: device name.</summary>
+    public event Action<string>? SessionStarted;
+
+    /// <summary>The AirPlay video window closed.</summary>
+    public event Action? SessionEnded;
+
+    private static readonly TimeSpan WindowPollInterval = TimeSpan.FromMilliseconds(750);
+    private static readonly System.Text.RegularExpressions.Regex ConnectionRequest =
+        new(@"connection request from (?<name>.+?) \((?<model>[^)]*)\)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private volatile string _clientName = "An Apple device";
+    private volatile bool _sessionActive;
+
+    /// <summary>True while an Apple device is mirroring.</summary>
+    public bool IsSessionActive => _sessionActive;
+
     public Task StartAsync()
     {
         if (!_settings.AirPlay.Enabled)
@@ -125,6 +141,8 @@ public sealed class AirPlayService : IDisposable
 
                     // Only call AirPlay ready once UxPlay survives its startup checks.
                     var exited = process.WaitForExitAsync(ct);
+                    using var watch = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    var watcher = WatchSessionWindowAsync(process.Id, watch.Token);
                     if (await Task.WhenAny(exited, Task.Delay(StartupGrace, ct)) != exited)
                     {
                         Report("AirPlay ready", StatusLevel.Ok);
@@ -133,6 +151,9 @@ public sealed class AirPlayService : IDisposable
 
                     await exited;
                     exitCode = process.ExitCode;
+                    watch.Cancel();
+                    await watcher;
+                    EndSession();
                 }
                 catch (OperationCanceledException)
                 {
@@ -192,6 +213,57 @@ public sealed class AirPlayService : IDisposable
         {
             Volatile.Write(ref _supervising, 0);
         }
+    }
+
+    /// <summary>
+    /// UxPlay draws AirPlay video in its own window and closes it when mirroring stops.
+    /// Watching for that window tells BeamRoom when an AirPlay session starts and ends.
+    /// </summary>
+    private async Task WatchSessionWindowAsync(int processId, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var hasWindow = NativeWindows.HasVisibleWindow(processId);
+                if (hasWindow && !_sessionActive)
+                {
+                    _sessionActive = true;
+                    var name = _clientName;
+                    Log.Info($"AirPlay session started: {name}");
+                    Report($"{name} is sharing", StatusLevel.Busy);
+                    SessionStarted?.Invoke(name);
+                }
+                else if (!hasWindow && _sessionActive)
+                {
+                    EndSession();
+                    Report("AirPlay ready", StatusLevel.Ok);
+                }
+
+                await Task.Delay(WindowPollInterval, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // UxPlay exited or BeamRoom is closing.
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"AirPlay window watch stopped: {ex.Message}");
+        }
+    }
+
+    private void EndSession()
+    {
+        if (!_sessionActive)
+        {
+            return;
+        }
+
+        _sessionActive = false;
+        _clientName = "An Apple device";
+        Log.Info("AirPlay session ended");
+        SessionEnded?.Invoke();
     }
 
     /// <summary>Waits before trying again. Saving settings (Reconfigure) ends the wait early.</summary>
@@ -296,6 +368,12 @@ public sealed class AirPlayService : IDisposable
             {
                 Remember(e.Data);
                 Log.Info($"[uxplay] {e.Data}");
+
+                var request = ConnectionRequest.Match(e.Data);
+                if (request.Success)
+                {
+                    _clientName = request.Groups["name"].Value.Trim();
+                }
             }
         };
         process.ErrorDataReceived += (_, e) =>
