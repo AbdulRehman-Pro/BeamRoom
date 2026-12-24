@@ -174,9 +174,9 @@ jobs:
           $env:GST_PLUGIN_PATH_1_0 = $env:GST_PLUGIN_SYSTEM_PATH_1_0
           $env:GST_PLUGIN_SCANNER_1_0 = Join-Path $root "libexec/gstreamer-1.0/gst-plugin-scanner.exe"
           $env:GST_REGISTRY_1_0 = Join-Path $env:RUNNER_TEMP "gst-registry.bin"
-          foreach ($args in @(@("-n","CI Room","-nh","-vs","d3d11videosink","-fs"), @("-n","CI Room","-nh"))) {
-            Write-Host "=== uxplay $($args -join ' ')"
-            $p = Start-Process (Join-Path $bin uxplay.exe) -ArgumentList $args -PassThru -NoNewWindow `
+          foreach ($uxArgs in @(@("-n","CI Room","-nh","-vs","d3d11videosink","-fs"), @("-n","CI Room","-nh"))) {
+            Write-Host "=== uxplay $($uxArgs -join ' ')"
+            $p = Start-Process (Join-Path $bin uxplay.exe) -ArgumentList $uxArgs -PassThru -NoNewWindow `
                    -RedirectStandardOutput out.txt -RedirectStandardError err.txt
             Start-Sleep -Seconds 15
             $alive = -not $p.HasExited
