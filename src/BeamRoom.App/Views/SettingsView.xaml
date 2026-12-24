@@ -218,7 +218,17 @@
 
         <!-- Footer -->
         <Grid Grid.Row="2" Height="60">
-            <TextBlock x:Name="SaveStateText" FontSize="19" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="24" VerticalAlignment="Center">
+                <Button x:Name="UninstallButton" Click="OnUninstall" Height="56" Padding="24,0" FontSize="20" FontWeight="SemiBold"
+                        CornerRadius="14" Foreground="#FFFF9A9A" BorderBrush="#FF5A2A2A" Background="#FF1E1416"
+                        AutomationProperties.Name="Uninstall BeamRoom">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <FontIcon Glyph="&#xE74D;" FontSize="18" />
+                        <TextBlock Text="Uninstall BeamRoom" />
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="SaveStateText" FontSize="19" VerticalAlignment="Center" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button Content="Cancel" Click="OnCancel" Height="56" Padding="28,0" FontSize="20" FontWeight="SemiBold" CornerRadius="14" />
                 <Button x:Name="SaveButton" Content="Save changes" Click="OnSave" Height="56" Padding="32,0" FontSize="20"

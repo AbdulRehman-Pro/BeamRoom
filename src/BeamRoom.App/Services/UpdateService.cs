@@ -249,10 +249,16 @@ public sealed class UpdateService : IDisposable
 
         Log.Info($"Starting silent install: {installer}");
 
-        Process.Start(new ProcessStartInfo(installer)
+        // A hidden cmd waits for the installer to finish, then starts the updated BeamRoom.
+        // This does not depend on the installer relaunching the app, which proved unreliable.
+        var app = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "BeamRoom.exe");
+        var installerArgs = $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG=\"{installLog}\"";
+        Process.Start(new ProcessStartInfo("cmd.exe")
         {
-            UseShellExecute = true,
-            Arguments = $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LOG=\"{installLog}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            // /s keeps everything between the outer quotes exactly as written.
+            Arguments = $"/d /s /c \"start \"\" /wait \"{installer}\" {installerArgs} & start \"\" \"{app}\"\"",
         });
 
         InstallStarting?.Invoke();

@@ -32,6 +32,9 @@ public sealed partial class SettingsView : UserControl
 
     public event Action? CheckForUpdatesRequested;
 
+    /// <summary>The user confirmed a full uninstall.</summary>
+    public event Action? UninstallRequested;
+
     public bool IsOpen => Visibility == Visibility.Visible;
 
     public void Open(AppSettings settings, bool startWithWindows)
@@ -47,6 +50,7 @@ public sealed partial class SettingsView : UserControl
         VersionText.Text = $"Version {UpdateService.CurrentVersion.ToString(3)}";
         UpdateRoomPreview();
         SetFooter("Settings are stored on this laptop.", StatusLevel.Off);
+        UninstallButton.Visibility = Uninstaller.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
         _loading = false;
 
         Visibility = Visibility.Visible;
@@ -136,6 +140,25 @@ public sealed partial class SettingsView : UserControl
     private void OnCheckNow(object sender, RoutedEventArgs e) => CheckForUpdatesRequested?.Invoke();
 
     private void OnCancel(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+
+    private async void OnUninstall(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Uninstall BeamRoom?",
+            Content = "This removes BeamRoom, AirPlay support, the room settings, logs and the startup entry from this PC. " +
+                      "Phones and laptops will no longer see this room until BeamRoom is installed again.",
+            PrimaryButtonText = "Uninstall",
+            CloseButtonText = "Keep BeamRoom",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            UninstallRequested?.Invoke();
+        }
+    }
 
     private void OnSave(object sender, RoutedEventArgs e) =>
         SaveRequested?.Invoke(new SettingsResult(

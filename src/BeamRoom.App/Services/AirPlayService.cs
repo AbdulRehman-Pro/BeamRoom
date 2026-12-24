@@ -219,6 +219,13 @@ public sealed class AirPlayService : IDisposable
         var output = string.Join("\n", _recentOutput);
         bool Has(string text) => output.Contains(text, StringComparison.OrdinalIgnoreCase);
 
+        var missing = System.Text.RegularExpressions.Regex.Match(
+            output, @"no element ""(?<name>[\w-]+)""|plugin '(?<name>[\w-]+)' not found");
+        if (missing.Success)
+        {
+            return $"missing component \"{missing.Groups["name"].Value}\"";
+        }
+
         if (Has("no element") || (Has("plugin") && Has("not found")))
         {
             return "missing video or audio component";
